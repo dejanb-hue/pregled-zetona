@@ -6103,6 +6103,38 @@ function longMerge(k, rows){
   var cut = Date.now() - LONG_H * 3600000;
   LH[k] = out.filter(function(r){ return r[0] >= cut; });
 }
+/* 29. 11.: osamljeni napačni skoki spot cene (npr. FIGHT 0,006 → 0,47 → 0,006; drug bazen ali napačna cena) – ne zapiši in počisti */
+var PXSPK = {n: 0, clean: 0, ep: 0, del: 0, last: ""};
+function pxBad(p, ref){ return ref > 0 && p > 0 && (p / ref > 2.5 || p / ref < 0.4); }
+function pxRef(a, i, ix){ var v = []; for (var j = i - 1; j >= 0 && v.length < 3; j--) { var x = a[j] && a[j][ix]; if (x > 0) v.push(x); } v.sort(function(x, y){ return x - y; }); return v.length ? v[Math.floor(v.length / 2)] : null; }
+function pxClean(a, ix){
+  if (!Array.isArray(a) || a.length < 3) return a;
+  var out = [];
+  for (var i = 0; i < a.length; i++) {
+    var p = a[i] && a[i][ix]; if (!(p > 0)) { out.push(a[i]); continue; }
+    var prev = pxRef(out, out.length, ix), nx = null;
+    for (var j = i + 1; j < a.length && nx == null; j++) if (a[j] && a[j][ix] > 0) nx = a[j][ix];
+    if (prev && pxBad(p, prev) && (nx == null || pxBad(p, nx))) continue;
+    out.push(a[i]);
+  }
+  return out;
+}
+function longCleanSpot(){
+  Object.keys(LH).forEach(function(k){
+    if (/USDT$/.test(k)) return;
+    var a = LH[k], b = pxClean(a, 1);
+    if (b.length !== a.length) { PXSPK.clean += a.length - b.length; LH[k] = b; longDirty[k] = 1; }
+  });
+  EPS.slice().forEach(function(ep){
+    if (/USDT$/.test(ep.sym) || !Array.isArray(ep.pts)) return;
+    var b = pxClean(ep.pts, 1); if (b.length === ep.pts.length) return;
+    ep.pts = b; PXSPK.ep++;
+    try { var em = grEma(ep.sym, ep.t0, ep.t1); if (em.length) ep.em = em; } catch (eE) {}
+    var r = b.length ? grRise(b) : null; ep.rise = r ? Math.round(r.r * 100) : 0; if (r) { ep.pk = r.pk[1]; ep.tp = r.pk[0]; }
+    if (ep.auto && ep.rise < (settings.epTrig1 > 0 ? settings.epTrig1 : 15)) { EPS = EPS.filter(function(x){ return x.id !== ep.id; }); longDel("ep", ep.id).then(function(){}, function(){}); PXSPK.del++; }
+    else epDirty[ep.id] = 1;
+  });
+}
 async function longLoad(){
   try {
     var h = await longGetAll("h");
@@ -6116,6 +6148,7 @@ async function longLoad(){
       try { localStorage.setItem("ct_epseed", "1"); } catch (e0b) {}
     }
     EPS.sort(function(a, b){ return b.t0 - a.t0; });
+    try { longCleanSpot(); } catch (eCl) {}
     longFlush();
   } catch (err) { longErr = String(err && err.message || err); }
   grReady = true; try { renderGr(); } catch (e2) {}
@@ -6340,7 +6373,7 @@ function renderGr(){
   });
   box.innerHTML = h;
   var n = 0, mi = Infinity; Object.keys(LH).forEach(function(k){ n += LH[k].length; if (LH[k].length) mi = Math.min(mi, LH[k][0][0]); });
-  $("grinfo").textContent = "Dolga zgodovina: " + Object.keys(LH).length + " kovancev, " + n + " posnetkov" + (isFinite(mi) ? ", najstarejši " + grDT(mi) : "") + " (hrani se " + LONG_H + " h, zapis v IndexedDB vsako minuto). Epizod: " + EPS.length + "." + (longErr ? " Napaka: " + longErr : "") + " " + svInfo();
+  $("grinfo").textContent = "Dolga zgodovina: " + Object.keys(LH).length + " kovancev, " + n + " posnetkov" + (isFinite(mi) ? ", najstarejši " + grDT(mi) : "") + " (hrani se " + LONG_H + " h, zapis v IndexedDB vsako minuto). Epizod: " + EPS.length + "." + ((PXSPK.n || PXSPK.clean || PXSPK.ep) ? " Napačni skoki spot cene: neshranjenih " + PXSPK.n + (PXSPK.last ? " (zadnji " + PXSPK.last + ")" : "") + ", počiščenih " + PXSPK.clean + " posnetkov in " + PXSPK.ep + " epizod (" + PXSPK.del + " lažnih epizod izbrisanih)." : "") + (longErr ? " Napaka: " + longErr : "") + " " + svInfo();
   $("grmsg").textContent = grMsgT;
 }
 document.addEventListener("click", function(e){
@@ -6399,6 +6432,8 @@ async function spotLong(){
       var r = take[i], a = LH[r.sym] || (LH[r.sym] = []), last = a[a.length - 1];
       if (last && now - last[0] < 270000) continue;
       if (!last || now - last[0] > 1800000) { try { await spotBackfill(r, a); } catch (e1) {} last = a[a.length - 1]; }
+      var refP = pxRef(a, a.length, 1);
+      if (refP && pxBad(r.price, refP)) { PXSPK.n++; PXSPK.last = r.sym + " " + r.price + " (prej " + refP + ")"; continue; }
       var ak = null; try { ak = await alphaTkGet(r); } catch (e2) {}
       a.push([now, r.price, r.m5 != null ? r2(r.m5, 100) : null, null, (r.jbase > 0 && r.v1 > 0) ? r2(r.v1 / r.jbase, 100) : null, ak && ak.m15 ? Math.round(ak.m15.v) : null, null, null, null]);
       var n = 0; while (n < a.length && a[n][0] < cut) n++;
@@ -6435,6 +6470,7 @@ function longImport(o){
   var ids = {}; EPS.forEach(function(x){ ids[x.id] = 1; });
   if (o && Array.isArray(o.ep)) o.ep.forEach(function(x){ if (x && x.id && !ids[x.id] && Array.isArray(x.pts)) { EPS.push(x); ids[x.id] = 1; epDirty[x.id] = 1; ne++; } });
   EPS.sort(function(a, b){ return b.t0 - a.t0; });
+  try { longCleanSpot(); } catch (eCl) {}
   longFlush(); try { renderGr(); } catch (e) {}
   return "Dolga zgodovina: " + nr + " novih posnetkov in " + ne + " epizod.";
 }
