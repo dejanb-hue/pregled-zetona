@@ -269,7 +269,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <p class="note">Kontrolni seznam: ali so viri in kovanci popolni. Težave se beležijo, stran jih skuša sama rešiti (ponovni poskus, drug vir).</p>
   <div class="card" id="hlcheck"></div>
   <div class="card" id="hllog" style="overflow-x:auto;margin-top:8px"></div>
-  <div class="row" style="margin-top:8px"><button class="ghost small" id="hlclear">Počisti dnevnik težav</button> <button class="ghost small" id="octest">Preizkus on-chain vira (X)</button></div>
+  <div class="row" style="margin-top:8px"><button class="ghost small" id="hlclear">Počisti dnevnik težav</button> <button class="ghost small" id="octest">Preizkus on-chain vira (X)</button> <button class="ghost small" id="dnexp">Celoten izvoz za analizo (datoteka)</button></div><div class="cap" id="dnexpmsg" style="margin-top:4px"></div>
   <div class="row" style="margin-top:8px"><button class="ghost small" id="lgexp">Izvozi dnevnik</button></div>
   <p class="stat">Kov. = kovanci z rastjo volumna nad pragom iz nastavitev. Signali so brez dvojnikov 15 min/1 h. Skeni: število osveževanj v uri (rumeno = luknja, zap. = zapolnjeno iz Binance svečk).</p>
   </div><div data-tab="chk">
@@ -2355,6 +2355,7 @@ function renderHealth(){
     "Paketov " + H.dexJobs + ", neuspelih " + H.dexFail + ". Sken traja " + (H.alphaMs / 1000).toFixed(1).replace(".", ",") + " s. Brez DEX podatkov (promet 24 h nad pragom): " + (H.noData.length ? H.noData.join(", ") : "nobenega") + "." + (by("alphasrc").length ? " Napaka: " + by("alphasrc")[0].msg : ""),
     (H.dexFail || by("alphasrc").length) ? "red" : (H.noData.length || (ageA != null && ageA > 120)) ? "amber" : "green");
   try { h += ocMetric(); } catch (eOc) {}
+  try { h += storeMetric(); } catch (eSm) {}
   try { h += del200Metric(); } catch (eD2) {}
   h += metric("Alpha kovanci z luknjami", String(al.length), al.length ? al.slice(0, 10).map(function(o){ return o.sym + ": " + o.k; }).join(", ") + ". Stran jih sama ponovno poskuša (največ 2 krat, nato ostane v dnevniku)." + qt : "Vsi kovanci nad pragom imajo ceno in spremembe." + qt, al.length ? "amber" : "green");
   h += metric("Futures sken", ageF == null ? "še ni" : "pred " + ageF + " s",
@@ -4435,8 +4436,8 @@ async function barPut(list){
 async function barAll(){ try { var db = await barDb(); return await new Promise(function(res, rej){ var q = db.transaction("p").objectStore("p").getAll(); q.onsuccess = function(){ res(q.result || []); }; q.onerror = function(){ rej(q.error); }; }); } catch (e) { return []; } }
 async function barCount(){ try { var db = await barDb(); BARN = await new Promise(function(res, rej){ var q = db.transaction("p").objectStore("p").count(); q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); }; }); } catch (e) {} try { botRender(); } catch (e2) {} }
 function botTrim(){
-  if (BST.length <= 600) return;
-  var over = BST.slice(0, BST.length - 600).filter(function(p){ return p.st === "closed"; });
+  if (BST.length <= BKEEP) return;
+  var over = BST.slice(0, BST.length - BKEEP).filter(function(p){ return p.st === "closed"; });
   if (!over.length) return;
   barPut(over);
   var ids = {}; over.forEach(function(p){ ids[p.id] = 1; });
@@ -4447,7 +4448,8 @@ var CFGD = (function(){ try { var a = JSON.parse(localStorage.getItem("ct_botcfg
 CFGD.forEach(function(c, i){ CFGS[JSON.stringify(c)] = i; });
 function cfgRes(list){ list.forEach(function(p){ if (p && typeof p.cfg === "string") p.cfg = CFGD[+p.cfg.slice(1)] || Object.assign({}, BCFG); }); return list; }
 function cfgPack(list){ return list.map(function(p){ if (!p || !p.cfg || typeof p.cfg !== "object") return p; var s = JSON.stringify(p.cfg), i = CFGS[s]; if (i == null) { i = CFGD.length; CFGD.push(p.cfg); CFGS[s] = i; CFGN = true; } var q = {}; for (var k in p) q[k] = p[k]; q.cfg = "c" + i; return q; }); }
-function lsPut(k, s){ try { localStorage.setItem(k, s); STORE.bad[k] = false; return true; } catch (e) { STORE.bad[k] = Date.now(); return false; } }
+function storeLog(k, n, ok){ try { STORE.log = STORE.log || []; var L = STORE.log, l = L[L.length - 1]; if (l && l.k === k && l.ok === ok && Date.now() - l.t < 300000) { l.n++; l.t = Date.now(); l.sz = n; return; } L.push({t: Date.now(), k: k, sz: n, ok: ok, n: 1}); if (L.length > 60) L.splice(0, L.length - 60); } catch (e) {} }
+function lsPut(k, s){ try { localStorage.setItem(k, s); if (STORE.bad[k]) storeLog(k, s.length, true); STORE.bad[k] = false; return true; } catch (e) { STORE.bad[k] = Date.now(); storeLog(k, s.length, false); return false; } }
 function lsSave(k, mk){
   var s = mk();
   if (CFGN) { if (lsPut("ct_botcfgs", JSON.stringify(CFGD))) CFGN = false; }
@@ -4472,6 +4474,12 @@ async function storeFreeUp(){
   try { var ds = [6, 5, 4, 3]; for (var i = 0; i < ds.length; i++) { try { await archRun(ds[i]); } catch (e) {} STORE.fixed = ds[i]; if (storeUse() < 4500000) break; } } catch (e2) {}
   STORE.busy = false; try { storeBanner(); } catch (e3) {}
 }
+function storeMetric(){
+  var n = storeUse(), bad = Object.keys(STORE.bad).filter(function(k){ return STORE.bad[k]; }), L = (STORE.log || []).filter(function(x){ return !x.ok; });
+  var tm = function(t){ return new Date(t).toLocaleTimeString("sl-SI", {hour: "2-digit", minute: "2-digit"}); };
+  var txt = "Zasedeno " + (n / 1e6).toFixed(2) + " M znakov od ~5,2 M. Bot v shrambi: zadnjih " + BKEEP + " pozicij, starejše v arhivu IndexedDB. " + (bad.length ? "ZDAJ SE NE SHRANJUJE: " + bad.join(", ") + ". " : "Zdaj se vse shranjuje. ") + (L.length ? "Neuspeli zapisi od zagona: " + L.slice(-6).map(function(x){ return tm(x.t) + " " + x.k + (x.n > 1 ? " ×" + x.n : "") + " (" + Math.round(x.sz / 1000) + " K)"; }).join(", ") + "." : "Od zagona strani ni bilo neuspelih zapisov.") + (typeof LSS !== "undefined" && LSS.quota ? " Zapis z zamikom: polna shramba " + LSS.quota + "×, napak " + LSS.err + "." : "");
+  return metric("Shramba brskalnika", bad.length ? "ne shranjuje" : (n > 4700000 ? "skoraj polna" : "v redu"), txt, bad.length ? "red" : (n > 4700000 || L.length ? "amber" : "green"));
+}
 function storeBanner(){
   var n = storeUse();
   STORE.usage = n;
@@ -4483,7 +4491,8 @@ function storeBanner(){
 }
 setInterval(storeBanner, 20000);
 var BST = (function(){ try { var a = JSON.parse(localStorage.getItem(BKEY) || "[]"); return cfgRes(Array.isArray(a) ? a : []); } catch (e) { return []; } })();
-function botSave(){ botTrim(); lsSave(BKEY, function(){ return JSON.stringify(cfgPack(BST.slice(-600))); }); }
+var BKEEP = 300; /* 30. 11.: prej 600 – localStorage na tablici poln, zapis bota ni uspel */
+function botSave(){ botTrim(); lsSave(BKEY, function(){ return JSON.stringify(cfgPack(BST.slice(-BKEEP))); }); }
 function blog(p, t, txt){ p.log = p.log || []; if (p.log.length < 40) p.log.push([t, txt]); }
 function botTrig(c, sp, src, only){
   if (!BCFG.on || !c.kl || !(c.kl.last > 0)) return;
@@ -4680,7 +4689,7 @@ async function del200Run(){
 function del200Metric(){
   var o = del200Info();
   if (!o) return "";
-  return metric("Izbris pozicij pod 200K $/h", (o.bot + o.arh) + " poz.", "Enkratni izbris " + new Date(o.t).toLocaleString("sl-SI") + ": iz zadnjih 600 " + o.bot + ", iz arhiva " + o.arh + (o.err ? " (arhiv z napako)" : "") + ". Pozicije s prometom 1 h ob vstopu pod 200K $ ali brez podatka (AKE ostane). Uvoz starejših datotek jih ne vrne.", "");
+  return metric("Izbris pozicij pod 200K $/h", (o.bot + o.arh) + " poz.", "Enkratni izbris " + new Date(o.t).toLocaleString("sl-SI") + ": iz zadnjih pozicij " + o.bot + ", iz arhiva " + o.arh + (o.err ? " (arhiv z napako)" : "") + ". Pozicije s prometom 1 h ob vstopu pod 200K $ ali brez podatka (AKE ostane). Uvoz starejših datotek jih ne vrne.", "");
 }
 setTimeout(function(){ del200Run(); }, 4000);
 function ocAttach(obj, addr, chain, save){
@@ -5751,7 +5760,7 @@ function botRender(){
   if (rl) rl.innerHTML = RW.length ? scTbl(["Izstop", "Raz.", "Kov.", "Stanje", "Razlog"], RW.slice(-20).reverse().map(function(w){
     return [esc(hhmm(w.t1)), w.v, esc(w.label), esc(w.st === "watch" ? "čaka (" + w.ph + "/2)" : w.st === "enter" ? "vstop" : "zavrnjen"), '<small>' + esc(w.why || "") + '</small>'];
   })) + '<div class="cap">Po izstopu s stopom bot spremlja padec. Ko odboj od dna doseže +' + fr(BCFG.reBnc) + ' % in dno zdrži ' + BCFG.reHold + ' min, vstopi ob prvem od: (1) preboj vrha po popravku ≥ ' + fr(BCFG.reDip) + ' % (višje dno, +' + fr(BCFG.reUp) + ' %, zelena sveča), (2) konsolidacija (razpon < ' + fr(BCFG.reRng) + ' % v ' + BCFG.reRngMin + ' min) in preboj, (3) EMA 6 prebije EMA 24 (5 min). Novo dno razveljavi stanje. Največ ' + BCFG.reMaxN + ' ponovna vstopa v ' + BCFG.reH + ' h.</div>' : '<div class="loading">Ni ponovnih vstopov v čakalnici.</div>';
-  if (rl) rl.innerHTML += '<div class="cap">Arhiv zaprtih pozicij (starejše od zadnjih 600): ' + BARN + ' · v celotnem izvozu</div>';
+  if (rl) rl.innerHTML += '<div class="cap">Arhiv zaprtih pozicij (starejše od zadnjih ' + BKEEP + '): ' + BARN + ' · v celotnem izvozu</div>';
   botAllRefresh();
   var wl = $("botwatch");
   if (wl) wl.innerHTML = BW.length ? scTbl(["Signal", "Kov.", "Cena", "Stanje", "Razlog"], BW.slice(-20).reverse().map(function(w){
@@ -6487,6 +6496,9 @@ async function allExport(){
     if ((k === "ct_bot" || k === "ct_botw" || k === "ct_rew") && Array.isArray(v)) v = cfgRes(v);
     data[k] = v;
   }
+  /* 30. 11.: bot, opazovanja, čakalnica in signali iz pomnilnika (če zapis v localStorage ni uspel, je tam staro stanje) */
+  try { data.ct_bot = BST.slice(); data.ct_botw = BW.slice(); data.ct_rew = RW.slice(); data.ct_sig = loadSigs(); } catch (eMem) {}
+  try { data.ct_store = {usage: storeUse(), bad: Object.keys(STORE.bad).filter(function(k){ return STORE.bad[k]; }), log: STORE.log || [], lss: typeof LSS !== "undefined" ? LSS : null, keys: (function(){ var o = {}; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); o[k] = (localStorage.getItem(k) || "").length; } return o; })()}; } catch (eSt) {}
   try { var ba = await barAll(); if (ba.length) data.ct_bot_arch = ba; } catch (eBa) {}
   try { data.ct_log = loadLog(); } catch (eLg) {}
   var txt = "";
@@ -6544,6 +6556,7 @@ function allImport(text, name){
   }
   msg.textContent = "Iz " + name + (o.dev ? " (" + o.dev + (o.cas ? ", " + o.cas : "") + ")" : "") + ": " + parts.join(" ");
 }
+$("dnexp").addEventListener("click", async function(){ $("dnexpmsg").textContent = "Zbiram…"; saveFile("celoten-izvoz", "json", await allExport(), $("dnexpmsg")); });
 $("allexp").addEventListener("click", async function(){ $("allmsg").textContent = "Zbiram…"; saveFile("celoten-izvoz", "json", await allExport(), $("allmsg")); });
 $("allimp").addEventListener("click", function(){ $("allin").click(); });
 $("allin").addEventListener("change", function(){ readFile(this, allImport, $("allmsg")); });
