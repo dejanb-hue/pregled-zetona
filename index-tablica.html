@@ -361,7 +361,7 @@ var CHAINS = {
 };
 
 var $ = function(id){return document.getElementById(id);};
-var ARCH_DAYS = 7, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
+var ARCH_DAYS = 4, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 /* ---------- shramba: podatki v pomnilniku, zapis na disk z zamikom (različica za šibkejše naprave) ---------- */
 var APP_VER = "2026-11-09 · shramba v pomnilniku + merilnik odzivnosti";
 var LSC = {}, LSD = {}, LSQ = {}, LSZ = {}, lsTimer = null, LS_DELAY = 15000;
@@ -2750,6 +2750,7 @@ async function scanFut(){
       checkFutAlerts(okL);
       checkPxAlerts(okL);
       checkTrendTrig(okL);
+      try { checkMomentTrig(okL); } catch (eMo) {}
       try { emaScan(okL); } catch (e) {}
       checkTakerAlerts(near ? [] : ranked);
       announceSignals(added);
@@ -2885,6 +2886,20 @@ function sqNote(c, st, oo, w){
     t = vx != null && vx >= 3 && oo != null && oo <= -1.5 ? " · hiter padec OI ob velikem volumnu (" + fr(vx) + "x): možne prisilne likvidacije (ocena)" : " · počasnejše zapiranje pozicij, verjetno ne prisilno (ocena)";
   }
   return t;
+}
+/* 3. 12.: MOMENT – kovanec je že v močni rasti s prometom (cena 30 min ≥ momP30, promet 15 min ≥ momVx) → opazovanje A/B/C */
+function checkMomentTrig(cands){
+  if (!$("auto").checked || !BCFG.on || !BCFG.momOn) return;
+  var now = Date.now();
+  cands.forEach(function(c){
+    if (!c.kl || !(c.kl.last > 0)) return;
+    var p30 = c.kl.px["30m"], w = c.kl.vol && c.kl.vol["15m"], vx = w && w.x;
+    if (p30 == null || vx == null || p30 < BCFG.momP30 || vx < BCFG.momVx) return;
+    var k = "moment:" + c.sym;
+    if (alerted[k] && now - alerted[k] < 3600000) return;
+    alerted[k] = now;
+    try { ckFill(c.sym); botTrig(c, {x: vx, ratio: c.rest && c.rest.tk ? c.rest.tk.r15 : null}, "MOMENT: cena 30 min " + sgn(p30) + ", promet 15 min " + fr(vx) + "x"); } catch (e) { botSkip(c, "napaka v botu: " + (e && e.message)); }
+  });
 }
 function checkTrendTrig(cands){
   if (!$("auto").checked || !BCFG.on || !BCFG.dOn) return;
@@ -4498,9 +4513,9 @@ function spot30Alert(r, ca){
 
 /* ---------- papirnati bot ---------- */
 var BKEY = "ct_bot", BCK = "ct_botcfg", botBusy = false;
-var BDEF = {exOn: true, exAt: 20, exPct: 30, exTr: 15, hzExt: true, ghTrOn: true, ghTr: 10, ghVxT: 1.2, ghLate: true, wExtOn: true, wExt: 8, ghOn: true, ghG10: 3, ghVx: 2.5, gLsA: -1, on: true, amt: 100, fee: 0.25, stop0: 5, tStart: 5, tDist: 5, bigAt: 20, bigFac: 50, part: 10, noLower: false, trend: true, maxOpen: 3, maxH: 4, tkMin: 1, volMin: 2, oiMin: 2, cool: 60, fixTgt: 10, watch: true, watchMin: 5, watchMax: 30, wDD: 4, wUp: 0.5, hist: true, spk: 70, stagWin: 15, stagRng: 1.5, stagGain: 6, noGainMin: 20, l2At: 40, l2Pct: 15, l3At: 70, l3Pct: 15, l4At: 100, l4Pct: 25, l5At: 200, l5Pct: 10, l6At: 500, l6Pct: 10, l7At: 1000, l7Pct: 5, d1: 10, d2: 15, d3: 20, d4: 25, trB: 300, runTr: 40, lock: 40, cAt: 10, cPart: 10, cTr: 15, c2At: 30, c2Tr: 20, c3At: 60, c3Tr: 25, c4At: 100, c4Tr: 35, pxTrig: true, beEnt: true, body: true, trPos: true, dOn: true, trLo: 3, trHi: 12, tr15: 5, trOi: -2, abStop: 8, abDist: 10, eOn: true, e6: true, e24: true, e96: true, eFull: true, eVol: 1.5, eTk: 1.1, eOi: 0, eP15: 0, hzMin: 15, hzBig: 25, hzSh: 60, coolStag: 10, h3Rej: -15, sOn: true, reOn: true, reBnc: 5, reLo: 15, reRng: 2, reRngMin: 10, hOn: true, hMul: 6, hMin: 4, hMax: 15, hStop: 5, hBe: 4, hPx: 1.5, hVol: 1.5, hGain: 1, hExt: 6, hCool: 3, hNoMin: 25, hNoG: 3, gOn: true, gPx: 2.5, gMax: 7, gVol: 2, gStop: 3, gCool: 20, gN: 12, reDip: 2, reHold: 10, reEma: true, reUp: 2, reMaxN: 99, reH: 6, fOn: true, reNg: true, fPb: 2, fPu: 1, fOut: 8, fMax: 10, maxHP: 72, v37: true, be1At: 5, sl2At: 30, sl2Pct: 15, stepP: 3, s0Tr: 8, s1At: 20, s1Tr: 10, s2At: 40, s2Tr: 15, s3At: 60, s3Tr: 20, s4At: 80, s4Tr: 25, s5At: 100, s5Tr: 35};
-var BLAB = [["on", "Bot vklopljen", 1], ["sOn", "Nova shema izstopa za vse variante (stopnice trail)", 1], ["reOn", "Ponovni vstop po stop izstopu (A–E, G)", 1], ["reNg", "Ponovni vstop tudi po izstopu brez rasti / mirovanju", 1], ["reBnc", "Ponovni vstop: odboj od dna po izstopu (%)"], ["reLo", "Ponovni vstop: zavrni, če dno pade pod izstopom za več kot (%)"], ["reDip", "Popravek pred prebojem vsaj (%)"], ["reHold", "Dno mora zdržati (min)"], ["reEma", "Vstop tudi ob EMA obratu (6 prebije 24, 5 min)", 1], ["hOn", "Varianta H: aktivno spremljanje trenda, prilagodljiv trail", 1], ["hMul", "H: pas trail stopa = toliko × povpr. 1-min razpon (30 min)"], ["hMin", "H: najmanjši pas (%)"], ["hMax", "H: največji pas (%)"], ["hStop", "H: začetni stop (%)"], ["hBe", "H: stop na vstop pri rasti (%)"], ["hPx", "H: impulz: cena 3 min vsaj (%)"], ["hVol", "H: impulz: promet vsaj (x)"], ["exOn", "Potrjena rast: enkratna dodatna prodaja dela pozicije, nato širši trail (vse variante)", 1], ["exAt", "Potrjena rast: vrh vsaj (% nad vstopom)"], ["exPct", "Potrjena rast: dodatno prodan del (%)"], ["exTr", "Potrjena rast: trail pas najmanj (%)"], ["hzExt", "A–F: pri silovitih rastih zgodovina 3 h ne zahteva dodatnih nakupov ≥ 55 %", 1], ["ghTrOn", "G/H: v močnem trendu nižji pogoj prometa", 1], ["ghTr", "G/H: močan trend = cena 60 min vsaj (%)"], ["ghVxT", "G/H: pogoj prometa v močnem trendu (x povprečja 21 min)"], ["ghLate", "G/H: skok 3 min nad mejo (gMax) ni zavrnjen: kratko opazovanje do 3 min, vstop, če cena še raste (zelena sveča nad ceno sprožilca)", 1], ["wExtOn", "A–F: pri silovitih rastih vstop že po 2 min opazovanja", 1], ["wExt", "A–F: silovita rast = cena vsaj toliko % nad signalom (hitri vstop)"], ["ghOn", "G/H strožji vstop (26. 11.): cena 10 min in promet 3 min; G še padanje top računov", 1], ["ghG10", "G/H: cena 10 min pred vstopom vsaj (%)"], ["ghVx", "G/H: promet 3 min vsaj (x povprečja 21 min)"], ["gLsA", "G: top računi (L/S) v 15 min največ (%; −1 = morajo pasti vsaj 1 %)"], ["hGain", "H: trend: rast 10 min vsaj (%); promet vsaj kot pri impulzu"], ["hExt", "H: trend: največ nad EMA (%)"], ["hCool", "H: premor po izstopu (min)"], ["hNoMin", "H: brez rasti po (min)"], ["hNoG", "H: brez rasti, če vrh pod (%)"], ["gOn", "Varianta G: kratek sprožilec (skok cene + promet v 3 min), brez opazovanja", 1], ["gPx", "G: skok cene v 3 min vsaj (%)"], ["gMax", "G: ne vstopi, če je skok večji od (%)"], ["gVol", "G: promet zadnjih 3 min vsaj (x povprečja 20 min)"], ["gStop", "G: začetni stop (%)"], ["gCool", "G: premor po vstopu/izstopu istega kovanca (min)"], ["gN", "G: koliko kovancev s signalom v 3 h spremljam"], ["reRng", "Konsolidacija: razpon cene pod (%)"], ["reRngMin", "Konsolidacija: zadnjih (min)"], ["reUp", "Vstop: cena nad vrhom konsolidacije (%)"], ["reMaxN", "Največ ponovnih vstopov"], ["reH", "Ponovni vstop možen do (h po izstopu)"], ["fOn", "Varianta F: spot-only Alpha opazovanje (virtualna pozicija po pravilih C)", 1], ["fPb", "F: vstop šele po popravku od vrha vsaj (%), 0 = izklopljeno"], ["fPu", "F: in odboju od dna popravka vsaj (%)"], ["maxHP", "Podaljšek časa v poziciji (ur), ko je stop nad vstopom (zaščiten plus), 0 = brez omejitve"], ["fOut", "Alpha: ne vstopi, če zaključek sveče presega mediano zadnjih 5 za več kot (%), 0 = izklop"], ["fMax", "Alpha: ne vstopi, če je cena nad ceno signala za več kot (%), 0 = izklop"], ["be1At", "Stop na vstopno ceno pri vrhu (%)"], ["sl2At", "Druga prodaja pri rasti (%)"], ["sl2Pct", "Druga prodaja (% pozicije)"], ["stepP", "Trail se dvigne z vsako rastjo cene za (%)"], ["s0Tr", "Pas trail do prve meje (%)"], ["s1At", "Pas 2 od rasti (%)"], ["s1Tr", "Pas 2 (%)"], ["s2At", "Pas 3 od rasti (%)"], ["s2Tr", "Pas 3 (%)"], ["s3At", "Pas 4 od rasti (%)"], ["s3Tr", "Pas 4 (%)"], ["s4At", "Pas 5 od rasti (%)"], ["s4Tr", "Pas 5 (%)"], ["s5At", "Pas 6 od rasti (%)"], ["s5Tr", "Pas 6 (%)"], ["amt", "Naložba na pozicijo ($)"], ["fee", "Provizija (% na stran)"], ["stop0", "Začetni stop (% pod vstopom)"], ["tStart", "Trail se začne pri rasti (%)"], ["tDist", "Trail razdalja do praga (%)"], ["bigAt", "Lestvica 1: pri rasti (%)"], ["part", "Lestvica 1: prodaj (% pozicije)"], ["l2At", "Lestvica 2: pri rasti (%)"], ["l2Pct", "Lestvica 2: prodaj (%)"], ["l3At", "Lestvica 3: pri rasti (%)"], ["l3Pct", "Lestvica 3: prodaj (%)"], ["l4At", "Lestvica 4: pri rasti (%)"], ["l4Pct", "Lestvica 4: prodaj (%)"], ["l5At", "Lestvica 5: pri rasti (%)"], ["l5Pct", "Lestvica 5: prodaj (%)"], ["l6At", "Lestvica 6: pri rasti (%)"], ["l6Pct", "Lestvica 6: prodaj (%)"], ["l7At", "Lestvica 7: pri rasti (%)"], ["l7Pct", "Lestvica 7: prodaj (%)"], ["d1", "Trail razdalja: od lestvice 1 do 2 (%)"], ["d2", "Trail razdalja: od lestvice 2 do 4 (%)"], ["d3", "Trail razdalja: od lestvice 4 do praga (%)"], ["trB", "Prag za najširši trail (rast %)"], ["d4", "Trail razdalja nad pragom (%)"], ["runTr", "Po povrnjenem vložku: trail razdalja (%)"], ["lock", "Zaklenjen del rasti od lestvice 2 (%)"], ["noLower", "Stop se ne sme znižati", 1], ["trend", "A in C: zahtevaj trend (cena 15 min in 1 h nad 0)", 1], ["maxOpen", "Največ odprtih na različico"], ["maxH", "Največ ur v poziciji"], ["tkMin", "Taker nak/prod nad"], ["volMin", "Potrditev: rast volumna vsaj (x)"], ["oiMin", "Potrditev: OI 15 min vsaj (%)"], ["cool", "Premor po izstopu (min)"], ["cAt", "C in D: pri rasti (%) prodaj del"], ["cPart", "C in D: prodaj (% pozicije)"], ["cTr", "C in D: trail razdalja po prodaji (%)"], ["c2At", "C in D: trail širši od rasti (%)"], ["c2Tr", "C in D: trail razdalja tam (%)"], ["c3At", "C in D: še širši od rasti (%)"], ["c3Tr", "C in D: trail razdalja tam (%)"], ["c4At", "C in D: najširši od rasti (%)"], ["c4Tr", "C in D: trail razdalja tam (%)"], ["pxTrig", "Sprožilec tudi: rast cene futures (15 min, 30 min, 1 h) z OI ≥ 0", 1], ["watch", "Opazuj po signalu, vstopi šele ob odboju", 1], ["watchMin", "Opazovanje: najmanj minut"], ["watchMax", "Opazovanje: največ minut"], ["wDD", "Zavrni, če cena po signalu pade za (%)"], ["wUp", "Vstop, če je cena nad ceno signala za (%)"], ["hist", "Zgodovina: zavrni samo kratek skok", 1], ["spk", "Skok = 15 min je več kot (%) rasti 3 h (velja šele, ko je rast 3 h nad spodnjim pragom)"], ["hzMin", "Skok: preverjaj, če je rast 3 h nad (%)"], ["hzBig", "Velik premik: rast 3 h nad (%) zahteva dodatno potrditev"], ["hzSh", "Dodatna potrditev: agresivni nakupi vsaj (%)"], ["h3Rej", "Zavrni takoj, če je rast 3 h pod (%); med tem in 0 % le dodatna potrditev"], ["coolStag", "Premor po izstopu zaradi mirovanja / brez rasti (min)"], ["stagWin", "Mirovanje: okno (min)"], ["stagRng", "Mirovanje: razpon cene pod (%)"], ["stagGain", "Mirovanje velja, če vrh pod (%)"], ["noGainMin", "Izstop brez rasti po (min)"], ["body", "Svečke: samo telo in zaprte (brez senc)", 1], ["beEnt", "Po prvi prodaji: stop takoj na vstopno ceno (izklopljeno: skupni izid 0)", 1], ["trPos", "Trail pred prodajo se začne šele, ko je nad vstopno ceno", 1], ["dOn", "D: trend sprožilec vklopljen", 1], ["trLo", "D: rast 30 min najmanj (%)"], ["trHi", "D: rast 30 min največ (%)"], ["tr15", "D: rast 15 min največ (%)"], ["trOi", "D: OI 30 min najmanj (%)"], ["abStop", "A in B: začetni stop (% pod vstopom)"], ["abDist", "A in B: najožja trail razdalja (%)"], ["eOn", "E: EMA sprožilec vklopljen", 1], ["e6", "E: sproži ob EMA 6 nad 192", 1], ["e24", "E: sproži ob EMA 24 nad 192", 1], ["e96", "E: sproži ob EMA 96 nad 192", 1], ["eFull", "E: sproži ob polnem bullishu", 1], ["eVol", "E potrditev: rast volumna vsaj (x)"], ["eTk", "E potrditev: taker nak/prod vsaj"], ["eOi", "E potrditev: OI 15 min vsaj (%)"], ["eP15", "E potrditev: cena 15 min nad (%)"]];
-function botCfg(){ var o = {}, c = Object.assign({}, BDEF); try { o = JSON.parse(localStorage.getItem(BCK) || "{}"); } catch (e) {} Object.keys(BDEF).forEach(function(k){ if (typeof o[k] === typeof BDEF[k]) c[k] = o[k]; }); if (!o.v37 && c.reLo === 25) c.reLo = 15; c.v37 = true; if (!o.v38 && c.reMaxN === 2) c.reMaxN = 99; c.v38 = true; return c; }
+var BDEF = {pozOn: true, pozR: 11, pozV: 1.1, momOn: true, momP30: 8, momVx: 2.3, hRng: 1, exOn: true, exAt: 20, exPct: 30, exTr: 15, hzExt: true, ghTrOn: true, ghTr: 10, ghVxT: 1.2, ghLate: false, wExtOn: true, wExt: 8, ghOn: true, ghG10: 3, ghVx: 2.5, gLsA: -1, on: true, amt: 100, fee: 0.25, stop0: 5, tStart: 5, tDist: 5, bigAt: 20, bigFac: 50, part: 10, noLower: false, trend: true, maxOpen: 3, maxH: 4, tkMin: 1, volMin: 2, oiMin: 2, cool: 60, fixTgt: 10, watch: true, watchMin: 5, watchMax: 30, wDD: 4, wUp: 0.5, hist: true, spk: 70, stagWin: 15, stagRng: 1.5, stagGain: 6, noGainMin: 20, l2At: 40, l2Pct: 15, l3At: 70, l3Pct: 15, l4At: 100, l4Pct: 25, l5At: 200, l5Pct: 10, l6At: 500, l6Pct: 10, l7At: 1000, l7Pct: 5, d1: 10, d2: 15, d3: 20, d4: 25, trB: 300, runTr: 40, lock: 40, cAt: 10, cPart: 10, cTr: 15, c2At: 30, c2Tr: 20, c3At: 60, c3Tr: 25, c4At: 100, c4Tr: 35, pxTrig: true, beEnt: true, body: true, trPos: true, dOn: true, trLo: 3, trHi: 12, tr15: 5, trOi: -2, abStop: 8, abDist: 10, eOn: true, e6: true, e24: true, e96: true, eFull: true, eVol: 1.5, eTk: 1.1, eOi: 0, eP15: 0, hzMin: 15, hzBig: 25, hzSh: 60, coolStag: 10, h3Rej: -15, sOn: true, reOn: true, reBnc: 5, reLo: 15, reRng: 2, reRngMin: 10, hOn: true, hMul: 6, hMin: 4, hMax: 15, hStop: 5, hBe: 4, hPx: 1.5, hVol: 1.5, hGain: 1, hExt: 6, hCool: 3, hNoMin: 25, hNoG: 3, gOn: true, gPx: 2.5, gMax: 7, gVol: 2, gStop: 3, gCool: 20, gN: 12, reDip: 2, reHold: 10, reEma: true, reUp: 2, reMaxN: 3, reH: 6, fOn: true, reNg: true, fPb: 2, fPu: 1, fOut: 8, fMax: 10, maxHP: 72, v37: true, be1At: 5, sl2At: 30, sl2Pct: 15, stepP: 3, s0Tr: 8, s1At: 20, s1Tr: 10, s2At: 40, s2Tr: 15, s3At: 60, s3Tr: 20, s4At: 80, s4Tr: 25, s5At: 100, s5Tr: 35};
+var BLAB = [["on", "Bot vklopljen", 1], ["sOn", "Nova shema izstopa za vse variante (stopnice trail)", 1], ["reOn", "Ponovni vstop po stop izstopu (A–E, G)", 1], ["reNg", "Ponovni vstop tudi po izstopu brez rasti / mirovanju", 1], ["reBnc", "Ponovni vstop: odboj od dna po izstopu (%)"], ["reLo", "Ponovni vstop: zavrni, če dno pade pod izstopom za več kot (%)"], ["reDip", "Popravek pred prebojem vsaj (%)"], ["reHold", "Dno mora zdržati (min)"], ["reEma", "Vstop tudi ob EMA obratu (6 prebije 24, 5 min)", 1], ["hOn", "Varianta H: aktivno spremljanje trenda, prilagodljiv trail", 1], ["hMul", "H: pas trail stopa = toliko × povpr. 1-min razpon (30 min)"], ["hMin", "H: najmanjši pas (%)"], ["hMax", "H: največji pas (%)"], ["hStop", "H: začetni stop (%)"], ["hBe", "H: stop na vstop pri rasti (%)"], ["hPx", "H: impulz: cena 3 min vsaj (%)"], ["hVol", "H: impulz: promet vsaj (x)"], ["pozOn", "Filter POZNO: ne vstopi, če je cena v 60 min zrasla nad pozR % in promet zadnjih 10 min ni nad pozV x (rast brez prometa)", 1], ["pozR", "POZNO: rast cene 60 min nad (%)"], ["pozV", "POZNO: promet 10 min največ (x povprečja 50 min prej)"], ["momOn", "MOMENT: nov sprožilec A/B/C – cena 30 min in promet 15 min (futures)", 1], ["momP30", "MOMENT: cena 30 min vsaj (%)"], ["momVx", "MOMENT: promet 15 min vsaj (x)"], ["hRng", "H impulz: povprečni 1-min razpon 30 min vsaj (%)"], ["exOn", "Potrjena rast: enkratna dodatna prodaja dela pozicije, nato širši trail (vse variante)", 1], ["exAt", "Potrjena rast: vrh vsaj (% nad vstopom)"], ["exPct", "Potrjena rast: dodatno prodan del (%)"], ["exTr", "Potrjena rast: trail pas najmanj (%)"], ["hzExt", "A–F: pri silovitih rastih zgodovina 3 h ne zahteva dodatnih nakupov ≥ 55 %", 1], ["ghTrOn", "G/H: v močnem trendu nižji pogoj prometa", 1], ["ghTr", "G/H: močan trend = cena 60 min vsaj (%)"], ["ghVxT", "G/H: pogoj prometa v močnem trendu (x povprečja 21 min)"], ["ghLate", "G/H: skok 3 min nad mejo (gMax) ni zavrnjen: kratko opazovanje do 3 min, vstop, če cena še raste (zelena sveča nad ceno sprožilca)", 1], ["wExtOn", "A–F: pri silovitih rastih vstop že po 2 min opazovanja", 1], ["wExt", "A–F: silovita rast = cena vsaj toliko % nad signalom (hitri vstop)"], ["ghOn", "G/H strožji vstop (26. 11.): cena 10 min in promet 3 min; G še padanje top računov", 1], ["ghG10", "G/H: cena 10 min pred vstopom vsaj (%)"], ["ghVx", "G/H: promet 3 min vsaj (x povprečja 21 min)"], ["gLsA", "G: top računi (L/S) v 15 min največ (%; −1 = morajo pasti vsaj 1 %)"], ["hGain", "H: trend: rast 10 min vsaj (%); promet vsaj kot pri impulzu"], ["hExt", "H: trend: največ nad EMA (%)"], ["hCool", "H: premor po izstopu (min)"], ["hNoMin", "H: brez rasti po (min)"], ["hNoG", "H: brez rasti, če vrh pod (%)"], ["gOn", "Varianta G: kratek sprožilec (skok cene + promet v 3 min), brez opazovanja", 1], ["gPx", "G: skok cene v 3 min vsaj (%)"], ["gMax", "G: ne vstopi, če je skok večji od (%)"], ["gVol", "G: promet zadnjih 3 min vsaj (x povprečja 20 min)"], ["gStop", "G: začetni stop (%)"], ["gCool", "G: premor po vstopu/izstopu istega kovanca (min)"], ["gN", "G: koliko kovancev s signalom v 3 h spremljam"], ["reRng", "Konsolidacija: razpon cene pod (%)"], ["reRngMin", "Konsolidacija: zadnjih (min)"], ["reUp", "Vstop: cena nad vrhom konsolidacije (%)"], ["reMaxN", "Največ ponovnih vstopov"], ["reH", "Ponovni vstop možen do (h po izstopu)"], ["fOn", "Varianta F: spot-only Alpha opazovanje (virtualna pozicija po pravilih C)", 1], ["fPb", "F: vstop šele po popravku od vrha vsaj (%), 0 = izklopljeno"], ["fPu", "F: in odboju od dna popravka vsaj (%)"], ["maxHP", "Podaljšek časa v poziciji (ur), ko je stop nad vstopom (zaščiten plus), 0 = brez omejitve"], ["fOut", "Alpha: ne vstopi, če zaključek sveče presega mediano zadnjih 5 za več kot (%), 0 = izklop"], ["fMax", "Alpha: ne vstopi, če je cena nad ceno signala za več kot (%), 0 = izklop"], ["be1At", "Stop na vstopno ceno pri vrhu (%)"], ["sl2At", "Druga prodaja pri rasti (%)"], ["sl2Pct", "Druga prodaja (% pozicije)"], ["stepP", "Trail se dvigne z vsako rastjo cene za (%)"], ["s0Tr", "Pas trail do prve meje (%)"], ["s1At", "Pas 2 od rasti (%)"], ["s1Tr", "Pas 2 (%)"], ["s2At", "Pas 3 od rasti (%)"], ["s2Tr", "Pas 3 (%)"], ["s3At", "Pas 4 od rasti (%)"], ["s3Tr", "Pas 4 (%)"], ["s4At", "Pas 5 od rasti (%)"], ["s4Tr", "Pas 5 (%)"], ["s5At", "Pas 6 od rasti (%)"], ["s5Tr", "Pas 6 (%)"], ["amt", "Naložba na pozicijo ($)"], ["fee", "Provizija (% na stran)"], ["stop0", "Začetni stop (% pod vstopom)"], ["tStart", "Trail se začne pri rasti (%)"], ["tDist", "Trail razdalja do praga (%)"], ["bigAt", "Lestvica 1: pri rasti (%)"], ["part", "Lestvica 1: prodaj (% pozicije)"], ["l2At", "Lestvica 2: pri rasti (%)"], ["l2Pct", "Lestvica 2: prodaj (%)"], ["l3At", "Lestvica 3: pri rasti (%)"], ["l3Pct", "Lestvica 3: prodaj (%)"], ["l4At", "Lestvica 4: pri rasti (%)"], ["l4Pct", "Lestvica 4: prodaj (%)"], ["l5At", "Lestvica 5: pri rasti (%)"], ["l5Pct", "Lestvica 5: prodaj (%)"], ["l6At", "Lestvica 6: pri rasti (%)"], ["l6Pct", "Lestvica 6: prodaj (%)"], ["l7At", "Lestvica 7: pri rasti (%)"], ["l7Pct", "Lestvica 7: prodaj (%)"], ["d1", "Trail razdalja: od lestvice 1 do 2 (%)"], ["d2", "Trail razdalja: od lestvice 2 do 4 (%)"], ["d3", "Trail razdalja: od lestvice 4 do praga (%)"], ["trB", "Prag za najširši trail (rast %)"], ["d4", "Trail razdalja nad pragom (%)"], ["runTr", "Po povrnjenem vložku: trail razdalja (%)"], ["lock", "Zaklenjen del rasti od lestvice 2 (%)"], ["noLower", "Stop se ne sme znižati", 1], ["trend", "A in C: zahtevaj trend (cena 15 min in 1 h nad 0)", 1], ["maxOpen", "Največ odprtih na različico"], ["maxH", "Največ ur v poziciji"], ["tkMin", "Taker nak/prod nad"], ["volMin", "Potrditev: rast volumna vsaj (x)"], ["oiMin", "Potrditev: OI 15 min vsaj (%)"], ["cool", "Premor po izstopu (min)"], ["cAt", "C in D: pri rasti (%) prodaj del"], ["cPart", "C in D: prodaj (% pozicije)"], ["cTr", "C in D: trail razdalja po prodaji (%)"], ["c2At", "C in D: trail širši od rasti (%)"], ["c2Tr", "C in D: trail razdalja tam (%)"], ["c3At", "C in D: še širši od rasti (%)"], ["c3Tr", "C in D: trail razdalja tam (%)"], ["c4At", "C in D: najširši od rasti (%)"], ["c4Tr", "C in D: trail razdalja tam (%)"], ["pxTrig", "Sprožilec tudi: rast cene futures (15 min, 30 min, 1 h) z OI ≥ 0", 1], ["watch", "Opazuj po signalu, vstopi šele ob odboju", 1], ["watchMin", "Opazovanje: najmanj minut"], ["watchMax", "Opazovanje: največ minut"], ["wDD", "Zavrni, če cena po signalu pade za (%)"], ["wUp", "Vstop, če je cena nad ceno signala za (%)"], ["hist", "Zgodovina: zavrni samo kratek skok", 1], ["spk", "Skok = 15 min je več kot (%) rasti 3 h (velja šele, ko je rast 3 h nad spodnjim pragom)"], ["hzMin", "Skok: preverjaj, če je rast 3 h nad (%)"], ["hzBig", "Velik premik: rast 3 h nad (%) zahteva dodatno potrditev"], ["hzSh", "Dodatna potrditev: agresivni nakupi vsaj (%)"], ["h3Rej", "Zavrni takoj, če je rast 3 h pod (%); med tem in 0 % le dodatna potrditev"], ["coolStag", "Premor po izstopu zaradi mirovanja / brez rasti (min)"], ["stagWin", "Mirovanje: okno (min)"], ["stagRng", "Mirovanje: razpon cene pod (%)"], ["stagGain", "Mirovanje velja, če vrh pod (%)"], ["noGainMin", "Izstop brez rasti po (min)"], ["body", "Svečke: samo telo in zaprte (brez senc)", 1], ["beEnt", "Po prvi prodaji: stop takoj na vstopno ceno (izklopljeno: skupni izid 0)", 1], ["trPos", "Trail pred prodajo se začne šele, ko je nad vstopno ceno", 1], ["dOn", "D: trend sprožilec vklopljen", 1], ["trLo", "D: rast 30 min najmanj (%)"], ["trHi", "D: rast 30 min največ (%)"], ["tr15", "D: rast 15 min največ (%)"], ["trOi", "D: OI 30 min najmanj (%)"], ["abStop", "A in B: začetni stop (% pod vstopom)"], ["abDist", "A in B: najožja trail razdalja (%)"], ["eOn", "E: EMA sprožilec vklopljen", 1], ["e6", "E: sproži ob EMA 6 nad 192", 1], ["e24", "E: sproži ob EMA 24 nad 192", 1], ["e96", "E: sproži ob EMA 96 nad 192", 1], ["eFull", "E: sproži ob polnem bullishu", 1], ["eVol", "E potrditev: rast volumna vsaj (x)"], ["eTk", "E potrditev: taker nak/prod vsaj"], ["eOi", "E potrditev: OI 15 min vsaj (%)"], ["eP15", "E potrditev: cena 15 min nad (%)"]];
+function botCfg(){ var o = {}, c = Object.assign({}, BDEF); try { o = JSON.parse(localStorage.getItem(BCK) || "{}"); } catch (e) {} Object.keys(BDEF).forEach(function(k){ if (typeof o[k] === typeof BDEF[k]) c[k] = o[k]; }); if (!o.v37 && c.reLo === 25) c.reLo = 15; c.v37 = true; if (!o.v38 && c.reMaxN === 2) c.reMaxN = 99; c.v38 = true; if (!o.v39) { if (c.reMaxN === 99) c.reMaxN = 3; c.ghLate = false; } c.v39 = true; return c; }
 var BCFG = botCfg();
 
 /* ---------- arhiv zaprtih pozicij bota (IndexedDB ct_botarh), da omejitev 600 nič ne zbriše ---------- */
@@ -4518,7 +4533,8 @@ async function barAll(){ try { var db = await barDb(); return await new Promise(
 async function barCount(){ try { var db = await barDb(); BARN = await new Promise(function(res, rej){ var q = db.transaction("p").objectStore("p").count(); q.onsuccess = function(){ res(q.result); }; q.onerror = function(){ rej(q.error); }; }); } catch (e) {} try { botRender(); } catch (e2) {} }
 function botTrim(){
   if (BST.length <= BKEEP) return;
-  var over = BST.slice(0, BST.length - BKEEP).filter(function(p){ return p.st === "closed"; });
+  /* 3. 12.: v arhiv gredo najprej pozicije, ki so se zaprle najprej (prej po času vstopa – dolgo odprta pozicija je šla v arhiv takoj ob zaprtju in je ni bilo med zaprtimi) */
+  var over = BST.filter(function(p){ return p.st === "closed"; }).sort(function(a, b){ return (a.t1 || a.t) - (b.t1 || b.t); }).slice(0, BST.length - BKEEP);
   if (!over.length) return;
   barPut(over);
   var ids = {}; over.forEach(function(p){ ids[p.id] = 1; });
@@ -4599,6 +4615,7 @@ function botTrig(c, sp, src, only){
   var w = {id: "W_" + c.sym + "_" + now, sym: c.sym, label: c.label, addr: c.addr, t: now, px0: k.last, k0: k0, kt: k0, lo: k.last, hi: k.last, n: 0, cs: [], vars: vars, ctx: ctx, en: en, row: en.row, cfg: Object.assign({}, BCFG), st: "watch", hz: hz};
   if (hz.bad) { w.st = "reject"; w.why = hz.txt; w.t1 = now; }
   BW.push(w); botWSave(); botRender();
+  try { ckFill(c.sym); } catch (eCf) {}
   getEmaAt(c.sym, now).then(function(e){ if (e) { w.en.ema = e; botWSave(); } }).catch(function(){});
   if (row) alphaTkGet(row, true).then(function(a){ if (a) { w.en.ak = a; botWSave(); } }).catch(function(){});
 }
@@ -4829,8 +4846,35 @@ function svPutRows(store, sym, src, rows){
     else b.m[t] = r.slice();
   });
 }
+/* 3. 12.: 1-min futures svečke v pomnilniku (za filter POZNO) */
+var CKM = {};
+function ckPut(sym, k){
+  var m = CKM[sym] || (CKM[sym] = {});
+  k.forEach(function(x){ if (Array.isArray(x)) { var t = Number(x[0]); if (isFinite(t) && t + 60000 <= Date.now()) m[t] = [t, pf(x[4]), pf(x[7]) || 0]; } });
+  var ts = Object.keys(m).map(Number).sort(function(a, b){ return a - b; }); ts.slice(0, Math.max(0, ts.length - 140)).forEach(function(t){ delete m[t]; });
+}
+function ckFill(sym){
+  if (!sym || !/USDT$/.test(sym)) return;
+  var m = CKM[sym], n = m ? Object.keys(m).length : 0;
+  if (n >= 90 && Math.max.apply(null, Object.keys(m).map(Number)) > Date.now() - 180000) return;
+  fj("/fapi/v1/klines?symbol=" + sym + "&interval=1m&limit=100").then(function(k){ if (Array.isArray(k)) ckPut(sym, k); }).catch(function(){});
+}
+function pozCheck(sym){
+  var m = CKM[sym]; if (!m) return null;
+  var ts = Object.keys(m).map(Number).sort(function(a, b){ return a - b; }); if (ts.length < 55) return null;
+  var tl = ts[ts.length - 1]; if (Date.now() - tl > 240000) return null;
+  var r = ts.map(function(t){ return m[t]; }), last = r[r.length - 1];
+  var b60 = r.filter(function(x){ return x[0] <= tl - 3600000 + 60000; }); if (!b60.length || tl - b60[b60.length - 1][0] > 3780000) return null;
+  var r60 = (last[1] / b60[b60.length - 1][1] - 1) * 100;
+  var v10 = r.filter(function(x){ return x[0] > tl - 600000; }), vb = r.filter(function(x){ return x[0] <= tl - 600000 && x[0] > tl - 3600000; });
+  if (v10.length < 8 || vb.length < 30) return null;
+  var mv = function(a){ return a.reduce(function(s, x){ return s + x[2]; }, 0) / a.length; }, vx = mv(vb) > 0 ? mv(v10) / mv(vb) : null;
+  return {r60: r60, vx: vx, late: vx != null && r60 > BCFG.pozR && vx <= BCFG.pozV};
+}
+var POZI = {n: 0, last: ""};
 function candAdd(sym, src, k){
   if (!sym || !Array.isArray(k) || !k.length) return;
+  if (src === "f") { try { ckPut(sym, k); } catch (eC) {} }
   var now = Date.now(), rows = [];
   k.forEach(function(x){
     if (!Array.isArray(x)) return;
@@ -5037,6 +5081,7 @@ function botReAdd(p, px){
   if (!BCFG.reOn || p.alpha || p.v === "H" || (p.re || 0) >= BCFG.reMaxN) return;
   RW.push({id: "R_" + p.sym + "_" + Date.now(), v: p.v, sym: p.sym, label: p.label, addr: p.addr, ctx: p.ctx, row: p.en && p.en.row ? {liq: p.en.row.liq} : null, en: p.en, t1: p.t1, px: px, n: (p.re || 0), kt: Math.floor(p.t1 / 60000) * 60000, lo: px, cs: [], st: "watch", ph: 0, cfg: Object.assign({}, BCFG), why: "čaka na odboj +" + fr(BCFG.reBnc) + " % od dna", pnet: p.net});
   var wr = RW[RW.length - 1];
+  try { ckFill(p.sym); } catch (eCf) {}
   fj("/fapi/v1/klines?symbol=" + p.sym + "&interval=5m&limit=60&endTime=" + p.t1).then(function(k){ if (!Array.isArray(k)) return; wr.c5 = k.filter(function(x){ return x[0] + 300000 <= p.t1; }).map(function(x){ return pf(x[4]); }).filter(function(x){ return x > 0; }); var a = emaSeries(wr.c5, 6), b = emaSeries(wr.c5, 24); if (a.length) { wr.eup = a[a.length - 1] > b[b.length - 1]; wr.e6 = a[a.length - 1]; } botRSave(); }).catch(function(){});
   botRSave();
 }
@@ -5125,6 +5170,7 @@ function botWStep(w, k, fresh){
   if (c1 && c2 && c3 && cP && cG && hzOk) {
     if (!fresh) return;
 ;var en = Object.assign({}, w.en, {w: {px0: w.px0, t: w.t, n: w.n, lo: dd, up: up, sh: sh, hz: w.hz && w.hz.txt}}, w.n < cf.watchMin ? {ext: 1} : {});
+    if (BCFG.pozOn && /USDT$/.test(w.sym || "")) { var pzw = null; try { pzw = pozCheck(w.sym); } catch (ePw) {} if (pzw && pzw.late) { POZI.n++; botWEnd(w, "reject", "POZNO (rast brez prometa): cena 60 min " + sgn(pzw.r60) + ", promet 10 min " + fr(Math.round(pzw.vx * 100) / 100) + "x ≤ " + fr(BCFG.pozV) + "x", k[0] + 60000); return; } }
     botWEnd(w, "enter", (w.n < cf.watchMin ? "silovita rast, hitri vstop " : "") + "po " + w.n + " min: cena " + sgn(up) + " od signala (najnižje " + sgn(dd) + "), zadnje 3 svečke zelene/rastoče, agresivni nakupi " + ((sh == null || w.alpha) ? "– (Alpha: ni podatka)" : Math.round(sh * 100) + " %") + " prometa", k[0] + 60000);
     var cc = {sym: w.sym, label: w.label, addr: w.addr}, row = w.row ? {liq: w.row.liq} : null;
     w.vars.forEach(function(v){ var pp = botOpen(v, cc, cl, w.ctx, row, en); if (pp && w.alpha) { pp.aid = w.aid; pp.alpha = 1; } });
@@ -5137,6 +5183,10 @@ function botWStep(w, k, fresh){
 function botOpen(v, c, px, ctx, row, en, reent){
   var now = Date.now(), mine = BST.filter(function(p){ return p.v === v; });
   if (mine.filter(function(p){ return p.st === "open"; }).length >= BCFG.maxOpen) return;
+  if (BCFG.pozOn && c && /USDT$/.test(c.sym || "")) {
+    var pz = null; try { pz = pozCheck(c.sym); } catch (ePz) {}
+    if (pz && pz.late) { POZI.n++; var mz = "POZNO: cena 60 min " + sgn(pz.r60) + ", promet 10 min " + fr(Math.round(pz.vx * 100) / 100) + "x"; if (POZI.last !== c.sym + mz) { POZI.last = c.sym + mz; try { botSkip(c, v + " – " + mz); } catch (eSk) {} } return; }
+  }
   if (mine.some(function(p){ return p.sym === c.sym && (p.st === "open" || (!reent && true) && now - (p.t1 || 0) < (v === "H" && BCFG.hCool != null ? BCFG.hCool : (p.why === "mirovanje" || p.why === "brez rasti") && BCFG.coolStag != null ? BCFG.coolStag : BCFG.cool) * 60000); })) return;
   var w3c = ocFresh(c.addr), lq0 = (w3c && w3c.liq > 0) ? w3c.liq : (row && row.liq > 0 ? row.liq : 0);
   var slip = lq0 > 0 ? BCFG.amt / (lq0 / 2) * 100 : 0.3, cost = BCFG.fee + slip, k0 = Math.floor(now / 60000) * 60000;
@@ -5523,6 +5573,7 @@ function botHEval(k, f){
   else if (g3 >= f.hPx && vx >= hV) how = "impulz: cena 3 min " + sgn(g3) + ", promet " + fr(vx) + "x";
   else if (e30 > e120 && c[n] > e30 && g10 >= f.hGain && c[n] <= e30 * (1 + f.hExt / 100) && vx >= hV) how = "trend: EMA30 > EMA120 (≈ EMA 6/24 na 5 min), cena nad EMA, 10 min " + sgn(g10) + ", promet " + fr(vx) + "x, nov vrh";
   else why = "ni impulza ali trenda (3 min " + sgn(g3) + ", promet " + fr(vx) + "x, EMA " + (e30 > e120 ? "navzgor" : "navzdol") + ")";
+  if (how && f.hRng > 0 && /^impulz/.test(how)) { var avr = rg.reduce(function(a, b){ return a + b; }, 0) / (rg.length || 1); if (avr < f.hRng) { why = "H impulz: kovanec premiren (razpon 1-min " + fr(Math.round(avr * 100) / 100) + " % < " + fr(f.hRng) + " %)"; how = null; } }
   if (how && f.ghOn) { if (g10 < f.ghG10) { why = "strožji vstop: cena 10 min " + sgn(g10) + " < +" + fr(f.ghG10) + " %"; how = null; } else if (vx < hVs) { why = "strožji vstop: promet " + fr(vx) + "x < " + fr(hVs) + "x"; how = null; } else how += ", 10 min " + sgn(g10) + (trH ? ", močan trend 60 min " + sgn(r60h) : ""); }
   var lateH = !!how && f.ghLate && g3 > f.gMax;
   return {ok: !!how && !lateH, late: lateH, why: lateH ? "hiter skok 3 min " + sgn(g3) + " > " + fr(f.gMax) + " %: kratko opazovanje" : why, how: how, px: c[n], g3: g3, vx: vx, rg: rg, kt: k[n][0]};
@@ -5657,7 +5708,8 @@ function botText(){
 }
 /* ---------- skupni seštevek bota (zadnjih 600 + arhiv IndexedDB) ---------- */
 var BALL = {per: "n13", nomax: false}, ARCL = null, ARCN = -1, ARCB = false, BNEW = new Date(2026, 10, 13).getTime();
-var BPER = [["n13", "Od 13. 11. (nova pravila)"], ["d0", "Danes"], ["h24", "Zadnjih 24 h"], ["d7", "Zadnjih 7 dni"], ["all", "Vse"]];
+var BT29 = new Date(2026, 10, 29, 0, 0).getTime(), BT3 = new Date(2026, 11, 3, 20, 30).getTime();
+var BPER = [["s3", "Od 3. 12. 20:30 (3. sklop: POZNO, MOMENT, H)"], ["s29", "29. 11.–3. 12. 20:30 (2. sklop)"], ["n13", "Od 13. 11. (nova pravila)"], ["d0", "Danes"], ["h24", "Zadnjih 24 h"], ["d7", "Zadnjih 7 dni"], ["all", "Vse"]];
 function bPerName(per){ var r = BPER.filter(function(x){ return x[0] === per; })[0]; return r ? r[1] : per; }
 function bEt(v){ return v == null ? "–" : (v < 0 ? "−" : "+") + fr(Math.abs(v)) + " €"; }
 function bEv(v){ return v == null ? "–" : '<span class="' + (v < 0 ? "down" : "up") + '">' + esc(bEt(v)) + '</span>'; }
@@ -5673,15 +5725,16 @@ function botAllList(){
 }
 function botPerFrom(per){
   var n = Date.now();
-  return per === "n13" ? BNEW : per === "d0" ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : per === "h24" ? n - 86400000 : per === "d7" ? n - 7 * 86400000 : 0;
+  return per === "s3" ? BT3 : per === "s29" ? BT29 : per === "n13" ? BNEW : per === "d0" ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : per === "h24" ? n - 86400000 : per === "d7" ? n - 7 * 86400000 : 0;
 }
+function botPerTo(per){ return per === "s29" ? BT3 : Infinity; }
 function botAgg(a){
   var n = a.length, eur = 0, w = 0, sn = 0;
   a.forEach(function(p){ eur += p.net / 100 * botAmt(p); sn += p.net; if (p.net > 0) w++; });
   return {n: n, eur: eur, avg: n ? sn / n : null, win: n ? w / n * 100 : null};
 }
 function botAllCalc(per, nomax){
-  var from = botPerFrom(per), allp = botAllList().filter(function(p){ return p.t >= from; }), exs = allp.filter(botExc), all = allp.filter(function(p){ return !botExc(p); });
+  var from = botPerFrom(per), to = botPerTo(per), allp = botAllList().filter(function(p){ return p.t >= from && p.t < to; }), exs = allp.filter(botExc), all = allp.filter(function(p){ return !botExc(p); });
   var cl = all.filter(function(p){ return p.st === "closed" && typeof p.net === "number" && isFinite(p.net); }), op = all.filter(function(p){ return p.st === "open"; }), big = null;
   if (nomax && cl.length) { big = cl[0]; cl.forEach(function(p){ if (p.net * botAmt(p) > big.net * botAmt(big)) big = p; }); cl = cl.filter(function(p){ return p !== big; }); }
   var wend = function(p){ var x = new Date(p.t).getDay(); return x === 0 || x === 6; }, byV = [], wk = [], opV = [];
@@ -5727,7 +5780,7 @@ function botAllTxt(c){
 }
 function botAllTxtNow(){
   var s = "--- SKUPNI SEŠTEVEK BOTA (zadnjih " + BST.length + " pozicij v pomnilniku + " + (ARCL ? ARCL.length : 0) + " iz arhiva; neto € = neto % × vložek pozicije) ---\n";
-  ["n13", "all", "d7", "h24"].forEach(function(per){
+  ["s3", "s29", "n13", "all", "d7", "h24"].forEach(function(per){
     s += botAllTxt(botAllCalc(per, false));
     var c2 = botAllCalc(per, true);
     if (c2.big) s += "Brez največje pozicije (" + c2.big.label + " " + c2.big.v + " " + bEt(c2.big.eur) + "): " + c2.tot.n + " zaprtih · neto " + bEt(c2.tot.eur) + " · povpr. " + (c2.tot.avg == null ? "–" : sgn(c2.tot.avg)) + "\n";
@@ -5745,7 +5798,7 @@ function bcKey(p){ return p.addr ? String(p.addr).toLowerCase() : "s:" + String(
 function bcCalc(){
   var from = botPerFrom(BCOIN.per), q = BCOIN.q.trim().toUpperCase(), G = {};
   botAllList().forEach(function(p){
-    if (!p || p.t < from || botExc(p) || (BCOIN.v && p.v !== BCOIN.v)) return;
+    if (!p || p.t < from || p.t >= botPerTo(BCOIN.per) || botExc(p) || (BCOIN.v && p.v !== BCOIN.v)) return;
     if (q && String(p.label || p.sym || "").toUpperCase().indexOf(q) < 0) return;
     var k = bcKey(p), g = G[k] || (G[k] = {k: k, label: p.label || p.sym, addr: p.addr || "", cl: [], op: [], vs: {}, last: 0});
     if (p.st === "open") g.op.push(p); else if (typeof p.net === "number" && isFinite(p.net)) g.cl.push(p); else return;
@@ -6094,7 +6147,7 @@ $("sigfilein").addEventListener("change", function(){
     $("sigfilemsg").textContent = "Iz datoteke " + nm + ": " + $("iomsg").textContent;
   }, $("sigfilemsg"));
 });
-/* ---------- arhiv signalov: starejši od 7 dni gredo v IndexedDB (skeni jih ne berejo) ---------- */
+/* ---------- arhiv signalov: starejši od 4 dni (prej 7; 3. 12. – shramba) gredo v IndexedDB (skeni jih ne berejo) ---------- */
 function archOpen(){
   return new Promise(function(res, rej){
     if (archDb) return res(archDb);
