@@ -5053,8 +5053,19 @@ async function svCount(){
     SVI.n = a[0]; SVI.ls = a[1]; SVI.w = a[2];
   } catch (e) { SVI.err = SVI.err || String(e && e.message || e); }
 }
+/* 6. 12.: BTC in ETH 1-min futures svečke (samo beleženje za primerjavo s trgom; v ct_svecke k, vir f) */
+var MKT = {syms: ["BTCUSDT", "ETHUSDT"], n: 0, err: 0, last: 0, init: {}};
+async function mktTick(){
+  for (var i = 0; i < MKT.syms.length; i++) {
+    var s = MKT.syms[i];
+    try { var k = await fj("/fapi/v1/klines?symbol=" + s + "&interval=1m&limit=" + (MKT.init[s] ? 5 : 480)); if (Array.isArray(k) && k.length) { candAdd(s, "f", k); MKT.init[s] = 1; MKT.n++; MKT.last = Date.now(); } } catch (e) { MKT.err++; }
+  }
+}
+setTimeout(function(){ try { mktTick(); } catch (e) {} }, 8000);
+setInterval(function(){ try { mktTick(); } catch (e) {} }, 60000);
+function mktInfo(){ return "BTC/ETH 1-min: " + (MKT.last ? "zadnja poizvedba " + hhmm(MKT.last) + " (" + MKT.n + " uspešnih, napak " + MKT.err + ")" : "še ni") + ". "; }
 function svInfo(){
-  return "Za analizo (" + SV_DAYS + " dni): 1-min svečke " + SVI.n + " ur po kovancih, L/S skupni in top " + SVI.ls + " blokov po 6 h (vsakih 5 min za " + LSI.n + " futures kovancev: top 40 skena, seznam G/H, odprte pozicije; uspešnih " + LSI.ok + ", napak " + LSI.err + (LSI.last ? ", zadnje pred " + Math.round((Date.now() - LSI.last) / 60000) + " min" : "") + "), arhiv opazovanj " + SVI.w + " (" + SVW_DAYS + " dni), sledenje po izstopu/zavrnitvi " + Object.keys(TRK).length + " kovancev (" + TRK_H + " h)." + (SVI.err ? " Napaka: " + SVI.err : "") + " Urni dnevnik (IndexedDB, " + Math.round(LOG_KEEP / 24) + " dni): " + LOGI.n + " ur" + (LOGI.err ? ", napaka: " + LOGI.err : "") + ".";
+  return mktInfo() + "Za analizo (" + SV_DAYS + " dni): 1-min svečke " + SVI.n + " ur po kovancih, L/S skupni in top " + SVI.ls + " blokov po 6 h (vsakih 5 min za " + LSI.n + " futures kovancev: top 40 skena, seznam G/H, odprte pozicije; uspešnih " + LSI.ok + ", napak " + LSI.err + (LSI.last ? ", zadnje pred " + Math.round((Date.now() - LSI.last) / 60000) + " min" : "") + "), arhiv opazovanj " + SVI.w + " (" + SVW_DAYS + " dni), sledenje po izstopu/zavrnitvi " + Object.keys(TRK).length + " kovancev (" + TRK_H + " h)." + (SVI.err ? " Napaka: " + SVI.err : "") + " Urni dnevnik (IndexedDB, " + Math.round(LOG_KEEP / 24) + " dni): " + LOGI.n + " ur" + (LOGI.err ? ", napaka: " + LOGI.err : "") + ".";
 }
 async function svExport(){
   await svFlush();
