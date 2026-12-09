@@ -291,6 +291,8 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="ghost small" id="cpcoin">Kopiraj: podatki žetona</button><button class="ghost small" id="cpother">Kopiraj: ostali podatki</button></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="ghost small" id="flcoin">Datoteka: podatki žetona</button><button class="ghost small" id="flother">Datoteka: ostali podatki</button></div>
   <div class="stat" id="cpmsg" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="ghost small" id="cgtest">Test: skupni promet (CoinGecko)</button></div>
+  <div id="cgout" class="stat" style="margin-top:6px"></div>
 
   <h2 id="wlh" hidden>Moj seznam<span class="info" role="button" tabindex="0" data-info="sec_watch" aria-label="Razlaga">ⓘ</span></h2>
   <div id="watch" class="watch"></div>
@@ -3561,6 +3563,53 @@ $("cpcoin").addEventListener("click", async function(){
   t += await futText();
   copyText(t, "Kopirano: podatki žetona + futures");
 });
+/* p24: test skupnega prometa (vse borze) prek CoinGecko, brez ključa */
+var CGPL = {bsc:"binance-smart-chain", ethereum:"ethereum", base:"base", arbitrum:"arbitrum-one", polygon:"polygon-pos", solana:"solana"};
+async function cgGet(path){
+  var t0 = Date.now(), r;
+  try { r = await fetchNow("https://api.coingecko.com/api/v3" + path); }
+  catch (e) { throw new Error("klic ni uspel (" + (e && e.name === "AbortError" ? "časovna omejitev" : "verjetno CORS ali omrežje") + ")"); }
+  if (r.status === 429) throw new Error("omejitev klicev (429), poskusi čez minuto");
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  var j = await r.json(); j.__ms = Date.now() - t0; return j;
+}
+async function cgTest(){
+  var box = $("cgout"), out = $("out"), sym = (out.dataset.sym || "").toUpperCase(), ch = out.dataset.chain || "", addr = lastAddr;
+  if (!addr && !sym) { box.textContent = "Najprej odpri žeton v pregledu."; return; }
+  box.textContent = "Berem CoinGecko…";
+  var id = "", how = "", log = [];
+  try {
+    if (addr && CGPL[ch]) {
+      try { var c = await cgGet("/coins/" + CGPL[ch] + "/contract/" + encodeURIComponent(ch === "solana" ? addr : addr.toLowerCase()) + "?localization=false&tickers=false&community_data=false&developer_data=false"); id = c.id; how = "po naslovu"; log.push("naslov: " + c.__ms + " ms"); }
+      catch (e) { log.push("naslov: " + e.message); }
+    }
+    if (!id && sym) {
+      var s = await cgGet("/search?query=" + encodeURIComponent(sym)); log.push("iskanje: " + s.__ms + " ms");
+      var m = (s.coins || []).filter(function(x){ return (x.symbol || "").toUpperCase() === sym; });
+      m.sort(function(a, b){ return (a.market_cap_rank || 1e9) - (b.market_cap_rank || 1e9); });
+      if (m.length) { id = m[0].id; how = "po simbolu (" + m.length + " zadetkov, vzet najvišji po kapitalizaciji)"; }
+    }
+    if (!id) throw new Error("žeton ni najden");
+    var mc = await cgGet("/coins/" + encodeURIComponent(id) + "/market_chart?vs_currency=usd&days=2"); log.push("graf: " + mc.__ms + " ms");
+    var V = mc.total_volumes || [], P = mc.prices || [], K = mc.market_caps || [];
+    if (!V.length) throw new Error("ni podatkov o prometu");
+    var last = V[V.length - 1], tN = last[0];
+    function at(arr, h){ var t = tN - h * 3600000, b = null; arr.forEach(function(x){ if (x[0] <= t + 300000) b = x; }); return b; }
+    var rows = [0, 1, 3, 6, 12, 24, 36, 47].map(function(h){
+      var v = at(V, h), p = at(P, h);
+      return v ? '<tr><td>−' + h + ' h</td><td>' + esc(new Date(v[0]).toLocaleString("sl-SI", {day:"numeric", month:"numeric", hour:"2-digit", minute:"2-digit"})) + '</td><td>' + esc(usd(v[1])) + '</td><td>' + (p ? esc(String(+p[1].toPrecision(4))) : "–") + '</td></tr>' : "";
+    }).join("");
+    var v24 = at(V, 24), kap = K.length ? K[K.length - 1][1] : 0;
+    box.innerHTML = '<b>' + esc(id) + '</b> · ' + esc(how) + '<br>Promet 24 h (vse borze): <b>' + esc(usd(last[1])) + '</b>' +
+      (v24 ? ' · pred 24 h ' + esc(usd(v24[1])) + ' (' + (v24[1] > 0 ? (last[1] / v24[1]).toFixed(1) + 'x' : '–') + ')' : '') +
+      (kap ? '<br>Kapitalizacija ' + esc(usd(kap)) + ' · promet/kap. ' + (last[1] / kap * 100).toFixed(0) + ' %' : '') +
+      '<table style="margin-top:6px"><tr><th>Pred</th><th>Čas</th><th>Promet 24 h</th><th>Cena $</th></tr>' + rows + '</table>' +
+      '<div class="cap">Vir CoinGecko (vse borze, drseči 24 h promet, točke na ~1 h). Test brez ključa, ~5 klicev/min. ' + esc(log.join(" · ")) + '</div>';
+  } catch (e) {
+    box.innerHTML = '<span class="down">CoinGecko: ' + esc(e.message) + '</span><div class="cap">' + esc(log.join(" · ")) + '</div>';
+  }
+}
+$("cgtest").addEventListener("click", cgTest);
 $("cpother").addEventListener("click", function(){ var b = ""; try { b = botAllTxtNow(); } catch (e) {} copyText(b + otherText(), "Kopirano: ostali podatki"); });
 
 $("twin").addEventListener("input", updateWarn);
