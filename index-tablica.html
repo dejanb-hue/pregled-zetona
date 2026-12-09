@@ -145,6 +145,27 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 #tabbar button{flex:1;background:transparent;color:var(--muted);border-radius:0;min-height:54px;padding:0 1px;font-size:11px}
 #tabbar button.on{color:var(--accent);box-shadow:inset 0 2px 0 var(--accent)}
 .wrow{display:flex;align-items:center;gap:10px;font-size:14px;margin-top:8px}.wrow span{min-width:26px}.wrow input[type=range]{flex:1;min-width:0;height:28px}
+
+/* p25: vidnejše meje sklopov */
+:root{--line:#2e3b5c;--line2:#3d4d74}
+h2{border-top:1px solid var(--line);padding-top:14px;margin-top:26px}
+h2::before{content:"";display:inline-block;width:4px;height:14px;border-radius:2px;background:var(--accent);margin-right:8px;vertical-align:-1px}
+.card{border-color:var(--line2);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.card+.card{margin-top:10px}
+.card table th{border-bottom:1px solid var(--line2)}
+.card table tr:nth-child(even)>td{background:rgba(255,255,255,.03)}
+details.card[open]>summary{border-bottom:1px solid var(--line2);padding-bottom:6px;margin-bottom:6px}
+details.card>summary{list-style:none}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:"▸ ";color:var(--muted)}
+details.card[open]>summary::before{content:"▾ "}
+.verbox{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin:4px 0 6px;border-left:4px solid var(--accent)}
+.verbox b{font-size:14px}.verbox span{color:var(--muted);font-size:12px}
+.cgsum{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 8px;font-size:12px;margin-top:6px;font-variant-numeric:tabular-nums}
+.cgsum i{font-style:normal;color:var(--muted);display:block;font-size:11px}
+.cgt td,.cgt th{white-space:nowrap;font-size:12px}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;min-height:36px}
+body[data-t="cg"] [data-tab="cg"]{display:block}
 </style>
 </head>
 <body>
@@ -164,6 +185,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <h2>Trend · rastoči in padajoči<span class="info" role="button" tabindex="0" data-info="sec_trtop" aria-label="Razlaga">ⓘ</span></h2><p class="note">Futures kovanci iz zadnjega skena: rast in padci v 15 min, 30 min, 1 h in 3 h s cenami. Posodobi se ob vsakem osveževanju futures panela.</p><div class="card" id="trtop" style="overflow-x:auto"></div>
   <h2>Trend · spot (brez futures)<span class="info" role="button" tabindex="0" data-info="sec_trspot" aria-label="Razlaga">ⓘ</span></h2><p class="note">Alpha žetoni brez futures para: rast in padci v 15 min, 30 min, 1 h in 3 h s cenami. Posodobi se ob osveževanju Alpha seznama.</p><div class="card" id="trspot" style="overflow-x:auto"></div>
   </div><div data-tab="set">
+  <div class="card verbox"><b>Verzija: <span id="verv"></span></b><span id="verd"></span></div>
   <h2>Nastavitve in opozorila<span class="info" role="button" tabindex="0" data-info="sec_settings" aria-label="Razlaga">ⓘ</span></h2>
   <p class="note">Opozorila delujejo samo, ko je stran odprta in je vklopljeno samodejno osveževanje. Prag rasti in likvidnost veljata za seznam Alpha, pogoji OI in volumna za futures panel.</p>
   <div class="card settings">
@@ -340,6 +362,14 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   <h2>Podrobnosti pozicij<span class="info" role="button" tabindex="0" data-info="sec_botdet" aria-label="Razlaga">ⓘ</span></h2><p class="note">Tapni pozicijo: povod za vstop, stanje trga ob vstopu, spremljanje stopa in razlog za izstop.</p>
   <div class="card" id="botdet" style="padding:4px 10px"></div>
   </div>
+  <div data-tab="cg">
+  <h2 style="margin-top:4px">Skupni promet · vse borze (CoinGecko)<span class="info" role="button" tabindex="0" data-info="sec_cg" aria-label="Razlaga">ⓘ</span></h2>
+  <p class="note">Ko gre kovanec v opazovanje bota, aplikacija prebere skupni spot promet vseh borz s CoinGecka, nato vsakih 15 min, dokler je kovanec v opazovanju ali odprti poziciji (največ 6 h). Brez ključa: največ ~3 klici na minuto iz te naprave.</p>
+  <div class="card" id="cgstat" style="padding:8px 14px"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap;align-items:center"><select id="cgper"><option value="24">Zadnjih 24 h</option><option value="72">Zadnje 3 dni</option><option value="336">Vse (14 dni)</option></select><button class="ghost small" id="cgref">Osveži prikaz</button><button class="ghost small" id="cgcp">Kopiraj</button></div>
+  <h2>Po kovancih (zadnje branje)</h2>
+  <div class="card" id="cglist" style="padding:2px 10px;overflow-x:auto"></div>
+  </div>
   <div data-tab="ana">
   <h2>Analiza podatkov<span class="info" role="button" tabindex="0" data-info="sec_ana" aria-label="Razlaga">ⓘ</span></h2>
   <p class="note">Prilepi besedilo iz gumba »Kopiraj: ostali podatki« (zavihek Žeton) in tapni Analiziraj. Izračun poteka v tej napravi.</p>
@@ -349,7 +379,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   </div>
   <p class="tiny">Samo informativno, ni finančno svetovanje. Prikazani pragovi so splošna pravila, ne jamstvo. Podatki so lahko zamaknjeni ali nepopolni, zato vedno preveri tudi sam.</p>
 </main>
-<nav id="tabbar"><button data-t="set">Nastavitve</button><button data-t="spot">Spot/Futures</button><button data-t="sig">Signali</button><button data-t="log">Dnevnik</button><button data-t="chk">Žeton</button><button data-t="bot">Bot</button><button data-t="gr">Grafi</button><button data-t="ana">Analiza</button></nav>
+<nav id="tabbar"><button data-t="set">Nastavitve</button><button data-t="spot">Spot/Futures</button><button data-t="sig">Signali</button><button data-t="log">Dnevnik</button><button data-t="chk">Žeton</button><button data-t="bot">Bot</button><button data-t="gr">Grafi</button><button data-t="cg">Promet</button><button data-t="ana">Analiza</button></nav>
 
 <div id="infosheet" hidden><div class="isheet" role="dialog" aria-modal="true"><div class="ih"><b id="ititle"></b><button class="ghost small" id="iclose">Zapri</button></div><div id="itext"></div></div></div>
 <script>
@@ -368,7 +398,7 @@ var CHAINS = {
 var $ = function(id){return document.getElementById(id);};
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 /* ---------- shramba: podatki v pomnilniku, zapis na disk z zamikom (različica za šibkejše naprave) ---------- */
-var APP_VER = "2026-11-09 · shramba v pomnilniku + merilnik odzivnosti";
+var APP_VER = "v25 · 9. 12. 2026 · skupni promet (CoinGecko) ob opazovanju";
 var LSC = {}, LSD = {}, LSQ = {}, LSZ = {}, lsTimer = null, LS_DELAY = 15000;
 var LSS = {n: 0, last: 0, max: 0, at: 0, err: 0, quota: 0};
 function lsGet(key, def){
@@ -460,6 +490,7 @@ function esc(s){
 /* ---------- razlage (gumb ⓘ) ---------- */
 var ABBR = "sq squeeze · nl nove pozicije · ns novi shorti · lq likvidacije · bp nakupni pritisk · ⚑5m cena 5 min (spot) · ⚑5m↓ padec cene 5 min (spot) · ⚑OI skok OI · ⚑tk skok takerja · ⚑15m futures cena 15 min · ⚑30m cena 30 min · ⚑1h futures cena 1 h · ⚡ skok prometa";
 var INFO = {
+  sec_cg: ["Skupni promet · vse borze", "Vir: CoinGecko (javni API brez ključa). Ko bot začne opazovati kovanec (A–F), aplikacija poišče kovanec na CoinGecku (po naslovu pogodbe, sicer po simbolu – vzame najvišjega po kapitalizaciji) in prebere graf zadnjih 24 h (točke na ~5 min): drseči 24-urni promet vseh borz, ceno in kapitalizacijo. Nato vsakih 15 min, dokler je kovanec v opazovanju, čakalnici ponovnega vstopa ali odprti poziciji (največ 6 h). Enkrat na 6 h še delitev prometa po borzah.\n»sprem. 15 min / 1 h« je sprememba drsečega 24-urnega seštevka, ne promet v tem oknu (vsebuje tudi odpadanje prometa izpred 24 h). »dan / prejšnji« = zadnjih 24 h proti prejšnjim 24 h. »Alpha delež« = Binance Alpha (Web3) promet 24 h proti vsem borzam: nizko pomeni, da se spot trguje drugje. V podrobnostih: Binance futures promet 24 h proti skupnemu spotu, delitev po borzah, zgodovina branj in zadnje 3 h.\nOmejitve: brez ključa ~5 klicev/min na IP (telefon in tablica v istem omrežju si jih delita), aplikacija naredi največ 3/min. Ob napaki 429 počaka 90 s. Napačen kovanec je možen pri iskanju po simbolu. Bot tega podatka ne uporablja, ob opazovanju in poziciji se zapiše v en.cg za kasnejšo analizo."],
   sec_gainers: ["Največji rastoči · Binance Alpha", "Seznam Alpha žetonov z Binance, cene in spremembe z DEXScreenerja. Razvrščeno po spremembi cene v izbranem obdobju.\nSprememba cene je z glavnega para (največ likvidnosti), likvidnost in promet 24 h sta seštevek vseh parov žetona.\n15 min Binance ne ponuja, zato ga izračunam iz minutnih svečk Binance Alpha, in to samo za do 24 kandidatov z najvišjo rastjo v 5 min in 1 uri. Žeton izven teh kandidatov se v 15-min seznamu ne more pojaviti.\nOranžna likvidnost = pod $50K, izstop je težak. Odstotki: 5 min in 1 h sta priceChange glavnega para z DEXScreenerja. 15 min je izračun iz Binance Alpha minutnih svečk (zaprtje zadnje proti odprtju pred 15 min, drseče okno). Seznam vključuje samo žetone, ki so skozi filter: promet 24 h ≥ $2M in 1 h ≥ $100K (ali skok prometa) ter najmanjša likvidnost iz nastavitev.\nVrstica »Futures« pod žetonom pokaže, ali ima kovanec futures par in kaj se tam dogaja."],
   sec_allio: ["Celoten izvoz in uvoz", "Celoten izvoz shrani vse podatke te naprave v eno datoteko .json: signale in opozorila z izidi, dnevnik, dnevne povzetke, posnetke, Moj seznam, bota (pozicije, opazovanje, nastavitve), nastavitve strani, zdravje podatkov, zgodovino skenov, zbrana trgovanja in zajeme ob dogodkih. Dodana sta arhiv signalov (starejših od 7 dni) in besedilo »ostali podatki« z arhivom za branje.\nCeloten uvoz doda manjkajoče zapise, obstoječi ostanejo: signali, dnevnik, posnetki, Moj seznam ter zaprte pozicije in zavrnjeni signali bota (podvojeni se preskočijo). Nastavitve se uvozijo samo, če to potrdiš, tema ntfy ostane tvoja. Zdravje podatkov, skeni, trgovanja in EMA se ne uvozijo, ker opisujejo drugo napravo.\nUvozi se tudi starejša datoteka iz gumba Izvozi v datoteko (Signali)."],
   sec_settings: ["Nastavitve in opozorila", "Nastavitve se shranijo v brskalnik te naprave. Opozorila (rast cene, skok OI, taker promet, novi signali) delujejo samo ob vklopljenem samodejnem osveževanju in odprti strani. Zvok in vibracija se sprožita ob vsakem opozorilu, isti kovanec se ne javi znova 15 minut."],
@@ -3529,6 +3560,7 @@ function sigLine(x){
 }
 function otherText(){
   var s = "=== OSTALI PODATKI APLIKACIJE ===\nČas: " + new Date().toLocaleString("sl-SI") + "\nRazličica: " + APP_VER + "\nOdzivnost: " + respInfo().t + "\n\n";
+  try { s += cgText(24); } catch (eCgT) {}
   s += "--- Največji rastoči (Alpha), zavihek " + gTab + " ---\n" + txt($("gainers")) + "\n\n";
   s += "--- Vsi Alpha žetoni (likvidnost ≥ nastavitev; sym | veriga | likv | promet 24 h | 5 min | 1 h | 6 h | 24 h) ---\n";
   visibleRows().slice().sort(function(a, b){ return (b.h1 || -1e9) - (a.h1 || -1e9); }).slice(0, 400).forEach(function(r){
@@ -3610,6 +3642,179 @@ async function cgTest(){
   }
 }
 $("cgtest").addEventListener("click", cgTest);
+/* ---------- p25: skupni promet vseh borz (CoinGecko) ob opazovanju ---------- */
+var CG = {q: [], busy: false, last: 0, pause: 0, calls: 0, ok: 0, fail: 0, err: "", errAt: 0, rows: [], ids: {}, tk: {}, fol: {}, db: null, loaded: false};
+var CG_GAP = 20000, CG_DAYS = 14, CG_FOLLOW = 15 * 60000, CG_MAXF = 6 * 3600000;
+try { CG.ids = JSON.parse(localStorage.getItem("ct_cgid") || "{}") || {}; } catch (e) { CG.ids = {}; }
+function cgIdsSave(){ try { var k = Object.keys(CG.ids); if (k.length > 300) k.sort(function(a, b){ return CG.ids[a].t - CG.ids[b].t; }).slice(0, k.length - 300).forEach(function(x){ delete CG.ids[x]; }); lsPut("ct_cgid", JSON.stringify(CG.ids)); } catch (e) {} }
+function cgDb(){
+  if (CG.db) return Promise.resolve(CG.db);
+  return new Promise(function(res, rej){ try { var r = indexedDB.open("ct_cg", 1); r.onupgradeneeded = function(){ r.result.createObjectStore("r", {keyPath: "id"}); }; r.onsuccess = function(){ CG.db = r.result; res(CG.db); }; r.onerror = function(){ rej(r.error); }; } catch (e) { rej(e); } });
+}
+function cgPut(rec){ return cgDb().then(function(db){ return new Promise(function(res){ try { var tx = db.transaction("r", "readwrite"); tx.objectStore("r").put(rec); tx.oncomplete = function(){ res(true); }; tx.onerror = function(){ res(false); }; } catch (e) { res(false); } }); }).catch(function(){ return false; }); }
+function cgAll(){ return cgDb().then(function(db){ return new Promise(function(res){ try { var q = db.transaction("r").objectStore("r").getAll(); q.onsuccess = function(){ res(q.result || []); }; q.onerror = function(){ res([]); }; } catch (e) { res([]); } }); }).catch(function(){ return []; }); }
+async function cgLoad(){
+  var a = await cgAll(), lim = Date.now() - CG_DAYS * 86400000, old = a.filter(function(r){ return r.t < lim; });
+  if (old.length) { try { var db = await cgDb(), tx = db.transaction("r", "readwrite"), st = tx.objectStore("r"); old.forEach(function(r){ st.delete(r.id); }); } catch (e) {} }
+  var lim3 = Date.now() - 3 * 86400000;
+  CG.rows = a.filter(function(r){ return r.t >= lim3; }).sort(function(x, y){ return x.t - y.t; });
+  CG.loaded = true; cgRender();
+}
+function cgKey(o){ return o.addr ? String(o.addr).toLowerCase() : String(o.label || o.sym || "").toUpperCase(); }
+function cgChainOf(addr){
+  if (!addr || !alphaTokens) return "";
+  var a = String(addr).toLowerCase(), t = alphaTokens.filter(function(x){ return String(x.contractAddress).toLowerCase() === a; })[0];
+  return t ? (DX_CHAIN[String(t.chainId)] || "") : "";
+}
+function cgObs(w){
+  if (!w || w.st !== "watch") return;
+  var o = {key: cgKey(w), label: w.label || w.sym, sym: w.sym, addr: w.addr || "", why: "opaz. " + (w.alpha ? "F" : (w.vars || []).join("")), wid: w.id, t0: Date.now()};
+  if (!o.key) return;
+  CG.fol[o.key] = {o: o, t0: o.t0, next: o.t0 + CG_FOLLOW};
+  if (!CG.q.some(function(x){ return x.key === o.key && x.kind === "mc"; })) CG.q.unshift(Object.assign({kind: "mc", pri: 1}, o));
+}
+function cgActive(f){
+  var s = f.o.sym;
+  return BW.some(function(w){ return w.st === "watch" && w.sym === s; }) || BST.some(function(p){ return p.st === "open" && p.sym === s; }) || RW.some(function(w){ return w.st === "watch" && w.sym === s; });
+}
+async function cgCall(path){
+  var wt = CG.last + CG_GAP - Date.now(); if (wt > 0) await new Promise(function(r){ setTimeout(r, wt); });
+  CG.last = Date.now(); CG.calls++;
+  var r;
+  try { r = await fetchNow("https://api.coingecko.com/api/v3" + path); }
+  catch (e) { CG.fail++; var m = e && e.name === "AbortError" ? "časovna omejitev" : "klic ni uspel (CORS ali omrežje)"; CG.err = m; CG.errAt = Date.now(); CG.pause = Date.now() + 60000; throw new Error(m); }
+  if (r.status === 429) { CG.fail++; CG.err = "omejitev klicev (429)"; CG.errAt = Date.now(); CG.pause = Date.now() + 90000; throw new Error(CG.err); }
+  if (!r.ok) { CG.fail++; CG.err = "HTTP " + r.status; CG.errAt = Date.now(); throw new Error(CG.err); }
+  CG.ok++; return await r.json();
+}
+async function cgResolve(o){
+  var c = CG.ids[o.key];
+  if (c && (c.id || Date.now() - c.t < 6 * 3600000)) return c;
+  var id = "", how = "";
+  var pl = {bsc:"binance-smart-chain", ethereum:"ethereum", base:"base", arbitrum:"arbitrum-one", polygon:"polygon-pos", solana:"solana"}[cgChainOf(o.addr)];
+  if (o.addr && pl) {
+    try { var j = await cgCall("/coins/" + pl + "/contract/" + encodeURIComponent(pl === "solana" ? o.addr : String(o.addr).toLowerCase()) + "?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false"); id = j.id || ""; how = "naslov"; }
+    catch (e) { if (/429|CORS|časovna/.test(e.message)) throw e; }
+  }
+  if (!id) {
+    var sym = String(o.label || "").toUpperCase().replace(/USDT$/, "").replace(/^1000+/, "");
+    if (sym) {
+      var s = await cgCall("/search?query=" + encodeURIComponent(sym));
+      var m = (s.coins || []).filter(function(x){ return String(x.symbol || "").toUpperCase() === sym; }).sort(function(a, b){ return (a.market_cap_rank || 1e9) - (b.market_cap_rank || 1e9); });
+      if (m.length) { id = m[0].id; how = "simbol" + (m.length > 1 ? " (" + m.length + " zadetkov)" : ""); }
+    }
+  }
+  c = {id: id, how: how, t: Date.now()}; CG.ids[o.key] = c; cgIdsSave(); return c;
+}
+function cgAt(arr, t){ var b = null; for (var i = 0; i < arr.length; i++) { if (arr[i][0] <= t + 150000) b = arr[i]; else break; } return b; }
+function cgPct(a, b){ return a > 0 && b > 0 ? (a / b - 1) * 100 : null; }
+async function cgDoMc(o){
+  var c = await cgResolve(o);
+  if (!c.id) { CG.err = o.label + ": ni najden na CoinGecku"; CG.errAt = Date.now(); return; }
+  var mc = await cgCall("/coins/" + encodeURIComponent(c.id) + "/market_chart?vs_currency=usd&days=1");
+  var V = mc.total_volumes || [], P = mc.prices || [], K = mc.market_caps || [];
+  if (!V.length) { CG.err = o.label + ": brez prometa"; return; }
+  var L = V[V.length - 1], tN = L[0], v = L[1], pN = P.length ? P[P.length - 1][1] : null;
+  function vA(m){ var x = cgAt(V, tN - m * 60000); return x ? x[1] : null; }
+  function pA(m){ var x = cgAt(P, tN - m * 60000); return x ? x[1] : null; }
+  var vmin = Math.min.apply(null, V.map(function(x){ return x[1]; })), kap = K.length ? K[K.length - 1][1] : 0;
+  var oc = o.addr ? ocFresh(o.addr) : null, gr = o.addr && typeof gRows !== "undefined" ? gRows.filter(function(r){ return String(r.addr).toLowerCase() === String(o.addr).toLowerCase(); })[0] : null;
+  var al = oc && oc.v24 > 0 ? oc.v24 : gr && gr.vol > 0 ? gr.vol : null;
+  var fsym = /USDT$/.test(o.sym || "") ? o.sym : String(o.label || "").toUpperCase() + "USDT", fq = tickCache && tickCache[fsym] ? tickCache[fsym].qv : null;
+  var gap = V.length > 1 ? (V[V.length - 1][0] - V[0][0]) / (V.length - 1) / 60000 : 0;
+  var ser = V.filter(function(x){ return x[0] >= tN - 3 * 3600000; }).map(function(x){ var p = cgAt(P, x[0]); return [Math.round(x[0] / 60000), Math.round(x[1] / 1000), p ? +p[1].toPrecision(5) : null]; });
+  var rec = {id: o.key + "|" + tN + "|" + Date.now(), k: o.key, label: o.label, sym: o.sym, cg: c.id, how: c.how, why: o.why, t: Date.now(), tc: tN, gap: Math.round(gap),
+    v: Math.round(v), v15: cgPct(v, vA(15)), v1: cgPct(v, vA(60)), v6: cgPct(v, vA(360)), x24: V[0][1] > 0 ? v / V[0][1] : null, vmin: Math.round(vmin),
+    p: pN, p15: cgPct(pN, pA(15)), p1: cgPct(pN, pA(60)), p6: cgPct(pN, pA(360)), p24: P.length ? cgPct(pN, P[0][1]) : null,
+    mc: kap ? Math.round(kap) : null, al: al ? Math.round(al) : null, fu: fq ? Math.round(fq) : null, s: ser};
+  var tk = CG.tk[c.id]; if (tk && Date.now() - tk.t < 6 * 3600000) rec.ex = tk;
+  CG.rows.push(rec); await cgPut(rec);
+  var brief = {t: rec.t, v: rec.v, v1: rec.v1, x24: rec.x24, vmc: rec.mc ? rec.v / rec.mc : null, al: rec.al ? rec.al / rec.v : null, fu: rec.fu ? rec.fu / rec.v : null};
+  try {
+    var ch = false;
+    BW.forEach(function(w){ if (w.id === o.wid && w.en && !w.en.cg) { w.en.cg = brief; ch = true; } });
+    BST.forEach(function(p){ if (p.st === "open" && p.sym === o.sym && p.en && !p.en.cg && p.t >= o.t0 - 60000) { p.en.cg = brief; ch = true; } });
+    if (ch) { botWSave(); botSave(); }
+  } catch (e) {}
+  if (!tk || Date.now() - tk.t > 6 * 3600000) CG.q.push({kind: "tk", key: o.key, label: o.label, cg: c.id, pri: 3});
+  if (document.body.getAttribute("data-t") === "cg") cgRender();
+}
+async function cgDoTk(o){
+  var j = await cgCall("/coins/" + encodeURIComponent(o.cg) + "/tickers?include_exchange_logo=false&order=volume_desc&depth=false");
+  var by = {}, tot = 0;
+  (j.tickers || []).forEach(function(t){ var u = t.converted_volume && t.converted_volume.usd; if (!(u > 0) || t.is_anomaly || t.is_stale) return; var n = (t.market && t.market.name) || "?"; by[n] = (by[n] || 0) + u; tot += u; });
+  var list = Object.keys(by).map(function(n){ return [n, Math.round(by[n]), tot ? +(by[n] / tot * 100).toFixed(1) : 0]; }).sort(function(a, b){ return b[1] - a[1]; }).slice(0, 6);
+  var tk = {t: Date.now(), tot: Math.round(tot), n: Object.keys(by).length, list: list};
+  CG.tk[o.cg] = tk;
+  var last = CG.rows.filter(function(r){ return r.cg === o.cg; }).pop();
+  if (last && !last.ex) { last.ex = tk; await cgPut(last); }
+  if (document.body.getAttribute("data-t") === "cg") cgRender();
+}
+async function cgTick(){
+  if (CG.busy || Date.now() < CG.pause) return;
+  var now = Date.now();
+  Object.keys(CG.fol).forEach(function(k){
+    var f = CG.fol[k];
+    if (now - f.t0 > CG_MAXF || (now > f.t0 + 60000 && !cgActive(f))) { delete CG.fol[k]; return; }
+    if (now >= f.next && !CG.q.some(function(x){ return x.key === k && x.kind === "mc"; })) { f.next = now + CG_FOLLOW; CG.q.push(Object.assign({kind: "mc", pri: 2}, f.o, {why: "+" + Math.round((now - f.t0) / 60000) + " min"})); }
+  });
+  if (!CG.q.length || now - CG.last < CG_GAP) return;
+  CG.q.sort(function(a, b){ return a.pri - b.pri; });
+  var o = CG.q.shift();
+  CG.busy = true;
+  try { if (o.kind === "tk") await cgDoTk(o); else await cgDoMc(o); }
+  catch (e) { if (/429|CORS|časovna/.test(e.message) && o.kind === "mc") CG.q.unshift(o); }
+  CG.busy = false;
+  if (document.body.getAttribute("data-t") === "cg") cgStat();
+}
+function cgN(v){ return v == null ? "–" : usd(v); }
+function cgS(v){ return v == null ? "–" : '<span class="' + (v >= 0 ? "up" : "down") + '">' + sgn(v) + '</span>'; }
+function cgR(v){ return v == null ? "–" : (v * 100).toFixed(0) + " %"; }
+function cgStat(){
+  var b = $("cgstat"); if (!b) return;
+  var f = Object.keys(CG.fol).length;
+  b.innerHTML = '<div class="stat">Klicev: ' + CG.calls + ' (uspešnih ' + CG.ok + ', neuspelih ' + CG.fail + ') · v vrsti ' + CG.q.length + ' · spremljam ' + f + ' kovancev' + (CG.last ? ' · zadnji klic ' + esc(hhmm(CG.last)) : '') + (CG.pause > Date.now() ? ' · <span class="thin">počitek še ' + Math.round((CG.pause - Date.now()) / 1000) + ' s</span>' : '') +
+    (CG.err ? '<br><span class="' + (Date.now() - CG.errAt < 600000 ? "down" : "thin") + '">Zadnja napaka ' + esc(hhmm(CG.errAt)) + ': ' + esc(CG.err) + '</span>' : '') + '<br>Branj v pomnilniku (3 dni): ' + CG.rows.length + ', shranjeno 14 dni v IndexedDB (celoten izvoz).</div>';
+}
+function cgRender(){
+  if (!$("cglist")) return;
+  cgStat();
+  var h = +(($("cgper") || {}).value || 24), lim = Date.now() - h * 3600000, by = {};
+  CG.rows.filter(function(r){ return r.t >= lim; }).forEach(function(r){ (by[r.k] = by[r.k] || []).push(r); });
+  var ks = Object.keys(by).sort(function(a, b){ return by[b][by[b].length - 1].t - by[a][by[a].length - 1].t; });
+  if (h > 72) { cgAll().then(function(a){ var by2 = {}; a.filter(function(r){ return r.t >= lim; }).sort(function(x, y){ return x.t - y.t; }).forEach(function(r){ (by2[r.k] = by2[r.k] || []).push(r); }); cgDraw(by2); }); return; }
+  cgDraw(by);
+}
+function cgDraw(by){
+  var ks = Object.keys(by).sort(function(a, b){ return by[b][by[b].length - 1].t - by[a][by[a].length - 1].t; });
+  if (!ks.length) { $("cglist").innerHTML = '<div class="loading">Še ni branj. Prvo bo, ko gre kovanec v opazovanje bota.</div>'; return; }
+  $("cglist").innerHTML = ks.map(function(k){
+    var a = by[k], r = a[a.length - 1], ex = r.ex || (CG.tk[r.cg] || null);
+    var sum = '<summary><div class="top"><b>' + esc(r.label) + '</b><small>' + esc(new Date(r.t).toLocaleString("sl-SI", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"})) + ' · ' + a.length + 'x</small></div>' +
+      '<div class="cgsum"><div><i>Promet 24 h</i>' + cgN(r.v) + '</div><div><i>sprem. 15 min</i>' + cgS(r.v15) + '</div><div><i>sprem. 1 h</i>' + cgS(r.v1) + '</div><div><i>dan / prejšnji</i>' + (r.x24 != null ? r.x24.toFixed(1).replace(".", ",") + 'x' : '–') + '</div>' +
+      '<div><i>Cena 1 h</i>' + cgS(r.p1) + '</div><div><i>Cena 24 h</i>' + cgS(r.p24) + '</div><div><i>Prom./kap.</i>' + (r.mc ? cgR(r.v / r.mc) : '–') + '</div><div><i>Alpha delež</i>' + (r.al ? cgR(r.al / r.v) : '–') + '</div></div></summary>';
+    var body = '<div class="sgbody"><div class="stat">CoinGecko: ' + esc(r.cg) + ' (' + esc(r.how || "") + '), točke na ~' + (r.gap || "?") + ' min. Promet = drseči 24 h promet vseh borz; »sprem. 15 min / 1 h« = sprememba tega seštevka.</div>';
+    if (ex && ex.list) body += '<div class="stat" style="margin-top:6px"><b>Borze</b> (' + ex.n + ', skupaj ' + esc(usd(ex.tot)) + ', ' + esc(hhmm(ex.t)) + '): ' + ex.list.map(function(x){ return esc(x[0]) + ' ' + String(x[2]).replace(".", ",") + ' %'; }).join(' · ') + '</div>';
+    body += (r.fu ? '<div class="stat">Binance futures 24 h ' + esc(usd(r.fu)) + ' = ' + (r.fu / r.v).toFixed(1).replace(".", ",") + 'x skupnega spota.</div>' : '') + '<table class="pairs cgt" style="margin-top:6px"><tr><th>Čas</th><th>Promet 24 h</th><th>15 min</th><th>1 h</th><th>Cena 1 h</th><th>Povod</th></tr>' + a.slice().reverse().slice(0, 30).map(function(x){
+      return '<tr><td>' + esc(hhmm(x.t)) + '</td><td>' + cgN(x.v) + '</td><td>' + cgS(x.v15) + '</td><td>' + cgS(x.v1) + '</td><td>' + cgS(x.p1) + '</td><td><small>' + esc(x.why || "") + '</small></td></tr>';
+    }).join("") + '</table>';
+    if (r.s && r.s.length) body += '<div class="stat" style="margin-top:6px"><b>Zadnje 3 h</b> (promet 24 h · cena): ' + r.s.filter(function(x, i){ return i % 3 === 0 || i === r.s.length - 1; }).map(function(x){ return esc(hhmm(x[0] * 60000)) + ' ' + esc(usd(x[1] * 1000)) + (x[2] != null ? ' · ' + esc(String(x[2])) : ''); }).join(' | ') + '</div>';
+    return '<details class="sg">' + sum + body + '</div></details>';
+  }).join("");
+}
+function cgText(hours){
+  var lim = Date.now() - (hours || 24) * 3600000, a = CG.rows.filter(function(r){ return r.t >= lim; });
+  var s = "--- Skupni promet vseh borz (CoinGecko), zadnjih " + (hours || 24) + " h: " + a.length + " branj; klici " + CG.calls + "/" + CG.ok + " ok" + (CG.err ? ", zadnja napaka " + hhmm(CG.errAt) + " " + CG.err : "") + " ---\n";
+  s += "čas | kovanec | cg id | povod | promet 24 h | 15 min | 1 h | 6 h | x dan prej | cena 15 min | 1 h | 24 h | prom/kap | alpha/skupni | futures/spot | borze\n";
+  a.forEach(function(r){ s += [new Date(r.t).toLocaleString("sl-SI"), r.label, r.cg, r.why, usd(r.v), sgn(r.v15), sgn(r.v1), sgn(r.v6), r.x24 != null ? r.x24.toFixed(2) : "–", sgn(r.p15), sgn(r.p1), sgn(r.p24), r.mc ? cgR(r.v / r.mc) : "–", r.al ? cgR(r.al / r.v) : "–", r.fu ? (r.fu / r.v).toFixed(2) + "x" : "–", r.ex && r.ex.list ? r.ex.list.map(function(x){ return x[0] + " " + x[2] + "%"; }).join(", ") : ""].join(" | ") + "\n"; });
+  return s + "\n";
+}
+$("cgper").addEventListener("change", cgRender);
+$("cgref").addEventListener("click", cgRender);
+$("cgcp").addEventListener("click", function(){ copyText(cgText(+$("cgper").value || 24), "Kopirano: skupni promet"); });
+setInterval(function(){ cgTick().catch(function(){ CG.busy = false; }); }, 5000);
+cgLoad().catch(function(){});
+try { $("verv").textContent = APP_VER.split(" · ")[0]; $("verd").textContent = APP_VER.split(" · ").slice(1).join(" · ") + " · " + (devTag() === "tablica" ? "tablica" : "telefon"); } catch (eV) {}
 $("cpother").addEventListener("click", function(){ var b = ""; try { b = botAllTxtNow(); } catch (e) {} copyText(b + otherText(), "Kopirano: ostali podatki"); });
 
 $("twin").addEventListener("input", updateWarn);
@@ -4671,6 +4876,7 @@ function botTrig(c, sp, src, only){
   var w = {id: "W_" + c.sym + "_" + now, sym: c.sym, label: c.label, addr: c.addr, t: now, px0: k.last, k0: k0, kt: k0, lo: k.last, hi: k.last, n: 0, cs: [], vars: vars, ctx: ctx, en: en, row: en.row, cfg: Object.assign({}, BCFG), st: "watch", hz: hz};
   if (hz.bad) { w.st = "reject"; w.why = hz.txt; w.t1 = now; }
   BW.push(w); botWSave(); botRender();
+  try { cgObs(w); } catch (eCg) {}
   try { ckFill(c.sym); } catch (eCf) {}
   getEmaAt(c.sym, now).then(function(e){ if (e) { w.en.ema = e; botWSave(); } }).catch(function(){});
   if (row) alphaTkGet(row, true).then(function(a){ if (a) { w.en.ak = a; botWSave(); } }).catch(function(){});
@@ -5749,6 +5955,7 @@ function botFAdd(kind, r, text){
   var ctx = "Alpha opozorilo (" + kind + "): " + text + " · brez futures";
   var w = {id: "W_" + r.sym + "_" + now, alpha: 1, aid: r.alphaId, sym: r.sym, label: r.sym, addr: r.addr, t: now, px0: r.price, k0: k0, kt: k0 - 60000, lo: r.price, hi: r.price, n: 0, cs: [], vars: ["F"], ctx: ctx, en: {why: ctx, row: {liq: r.liq, v1: r.v1, m5: r.m5, h1: r.h1, w3: ocRowW3(r)}, p1: r.h1, kind: kind}, row: {liq: r.liq}, cfg: Object.assign({}, BCFG), st: "watch"};
   BW.push(w); botWSave(); botRender();
+  try { cgObs(w); } catch (eCg) {}
 }
 /* ---------- varianta G: kratek sprožilec (skok cene + promet v 3 min), brez opazovanja ---------- */
 function botGEval(k, f){
@@ -6263,12 +6470,13 @@ function showTab(t){
   try { localStorage.setItem("ct_tab", t); } catch (e) {}
   if (t === "log") { renderTop6(false); renderTraders(); renderScans(); }
   if (t === "bot") botRender();
+  if (t === "cg" && typeof cgRender === "function") { try { cgRender(); } catch (e) {} }
   if (t === "gr" && typeof renderGr === "function") { try { renderGr(); } catch (e) {} }
   window.scrollTo(0, 0);
 }
 $("tabbar").addEventListener("click", function(e){ var b = e.target.closest("button"); if (b) showTab(b.getAttribute("data-t")); });
 var st0 = "spot"; try { st0 = localStorage.getItem("ct_tab") || "spot"; } catch (e) {}
-if (!/^(set|spot|sig|chk|ana|log|bot|gr)$/.test(st0)) st0 = "spot";
+if (!/^(set|spot|sig|chk|ana|log|bot|gr|cg)$/.test(st0)) st0 = "spot";
 showTab(st0);
 function pnum(s){
   s = String(s == null ? "" : s).trim();
@@ -6957,6 +7165,7 @@ async function allExport(){
   try { data.ct_sig_arch = await archAll(); } catch (e3) { data.ct_sig_arch = []; }
   try { await longFlush(); data.ct_long = longExport(); } catch (e3b) {}
   try { data.ct_svecke = await svExport(); } catch (e3c) {}
+  try { data.ct_cg = {rows: await cgAll(), ids: CG.ids, tk: CG.tk}; } catch (e3d) {}
   try { txt += await archText(); } catch (e4) {}
   return JSON.stringify({v: 2, app: "pregled-zetona", dev: devTag(), t: Date.now(), cas: new Date().toLocaleString("sl-SI"), ver: typeof APP_VER === "string" ? APP_VER : "glavna", data: data, text: txt});
 }
