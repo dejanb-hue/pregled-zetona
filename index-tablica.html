@@ -398,7 +398,7 @@ var CHAINS = {
 var $ = function(id){return document.getElementById(id);};
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 /* ---------- shramba: podatki v pomnilniku, zapis na disk z zamikom (različica za šibkejše naprave) ---------- */
-var APP_VER = "v29 · 12. 12. 2026 · filter šuma pri A in H (preizkus), varianta J";
+var APP_VER = "v30 · 13. 12. 2026 · GeckoTerminal 8/min (razmik 7,5 s, premor 20 s)";
 var LSC = {}, LSD = {}, LSQ = {}, LSZ = {}, lsTimer = null, LS_DELAY = 15000;
 var LSS = {n: 0, last: 0, max: 0, at: 0, err: 0, quota: 0};
 function lsGet(key, def){
@@ -451,7 +451,7 @@ function fetchNow(url, opt){
   return rawFetch(url, opt).finally(function(){ clearTimeout(t); });
 }
 /* GeckoTerminal: ena vrsta za vse zahtevke (okoli 30 na minuto), uporabnikovi imajo prednost pred ozadjem */
-var gtQ = [], gtRun = false, gtLast = 0, gtSeq = 0, GT_GAP = 2100;
+var gtQ = [], gtRun = false, gtLast = 0, gtSeq = 0, GT_GAP = 7500; // 13. 12.: brez ključa GeckoTerminal dovoli ~10 klicev/min; 7,5 s = 8/min
 function gtNext(){
   if (gtRun || !gtQ.length) return;
   gtQ.sort(function(a, b){ return (a.prio - b.prio) || (a.seq - b.seq); });
@@ -459,11 +459,11 @@ function gtNext(){
   setTimeout(function(){
     gtLast = Date.now();
     fetchNow(j.url, j.opt).then(function(r){
-      if (r.status === 429) gtLast = Date.now() + 8000;
+      if (r.status === 429) gtLast = Date.now() + 20000;
       j.res(r);
     }, function(e){
       H.gtFail++;
-      gtLast = Date.now() + 8000;
+      gtLast = Date.now() + 20000;
       if (j.tries < 1 && j.prio === 0) { j.tries++; gtQ.push(j); }
       else j.rej(new Error("GeckoTerminal je začasno omejil zahtevke ali ni dosegljiv. Poskusi znova čez minuto."));
     }).then(function(){ gtRun = false; gtNext(); });
