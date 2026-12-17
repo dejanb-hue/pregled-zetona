@@ -214,6 +214,8 @@ body[data-t="cg"] [data-tab="cg"]{display:block}
         <option value="100000">$100K</option>
       </select>
     </label>
+    <label><span>Alpha filter 1: najmanjši promet 24 h (privzeto 2.000.000)</span><span><input type="number" id="fmin24" min="0" step="100000" inputmode="decimal"> $</span></label>
+    <label><span>Alpha filter 2: najmanjši promet 1 h (privzeto 500.000; ⚡ gre vedno čez)</span><span><input type="number" id="fmin1h" min="0" step="50000" inputmode="decimal"> $</span></label>
     <label><span>Voditelji: najmanjši futures promet 6 h<span class="info" role="button" tabindex="0" data-info="set_lead" aria-label="Razlaga">ⓘ</span></span><span><input type="number" id="leadvol" min="0.1" step="0.5" inputmode="decimal"> M$</span></label>
     <label><span>Opozori, ko futures cena v 15 min preseže (±)<span class="info" role="button" tabindex="0" data-info="set_px15" aria-label="Razlaga">ⓘ</span></span><span><input type="number" id="px15" min="1" step="1" inputmode="decimal"> %</span></label>
     <label><span>Opozori, ko cena v 30 min preseže (±)<span class="info" role="button" tabindex="0" data-info="set_px30" aria-label="Razlaga">ⓘ</span></span><span><input type="number" id="px30" min="1" step="1" inputmode="decimal"> %</span></label>
@@ -329,6 +331,9 @@ body[data-t="cg"] [data-tab="cg"]{display:block}
   <div data-tab="gr">
   <h2 style="margin-top:4px">Grafi epizod</h2>
   <p class="note">Vsak graf: črta skupne rasti od začetka, pika na koncu vsakega obdobja, % obdobja nad točkami, oranžna črtkana črta je trail (vklopi se pri +10 %), rdeča pika je izstop. Spodaj so promet, OI in taker (futures, samo signal). Epizode istega kovanca so zbrane skupaj, vsaka ima svoj graf.</p>
+  <h2 style="margin-top:4px">Epizode padca (spremljanje 24 h)</h2>
+  <p class="note">Ko futures kovanec iz skena pade od vrha −15 % v 1 h, −25 % v 3 h ali −30 % v 6 h, se 24 h spremlja: dno (koliko še pade in kdaj), odboj od dna, zdajšnja cena. Točke na 15 min se shranjujejo (ct_pad, v celotnem izvozu) za kasnejšo analizo »končnega dna«. Bot tega ne uporablja.</p>
+  <div class="card" id="padbox" style="overflow-x:auto"></div>
   <div id="grctl" class="row" style="flex-wrap:wrap;align-items:center"></div>
   <div class="row" style="margin-top:6px"><input type="text" id="grflt" placeholder="Filter kovanca (npr. FOREST)" autocomplete="off" style="max-width:260px"></div>
   <div id="grlist" style="margin-top:8px"></div>
@@ -406,7 +411,7 @@ var CHAINS = {
 };
 
 var $ = function(id){return document.getElementById(id);};
-var APP_VER = "v31 · 14. 12. 2026 · ročni ukazi, oštevilčene nastavitve, G stop 12 %";
+var APP_VER = "v32 · 17. 12. 2026 · epizode padca, 1-min vse futures, Alpha filtri, ogled strežnika";
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 var rawFetch = window.fetch.bind(window);
 function fetchNow(url, opt){
@@ -1611,6 +1616,9 @@ function loadSettings(){
     if (num(o.thr) != null && o.thr > 0) settings.thr = num(o.thr);
     if (num(o.thrDn) != null && o.thrDn > 0) settings.thrDn = num(o.thrDn);
     if (num(o.minLiq) != null) settings.minLiq = num(o.minLiq);
+    /* 17. 12.: Alpha filtra 1 in 2 nastavljiva (novi ključi; stara min24/min1h v ct_set se ne bereta) */
+    if (num(o.fMin24) != null && o.fMin24 >= 0) settings.min24 = num(o.fMin24);
+    if (num(o.fMin1h) != null && o.fMin1h >= 0) settings.min1h = num(o.fMin1h);
     if (num(o.oiThr) != null && o.oiThr > 0) settings.oiThr = num(o.oiThr);
     if (num(o.tkThr) != null && o.tkThr > 0) settings.tkThr = num(o.tkThr);
     if (num(o.tkMinVu) != null && o.tkMinVu >= 0) settings.tkMinVu = num(o.tkMinVu);
@@ -2670,7 +2678,7 @@ async function scanFut(){
         }
       });
       cands.sort(function(a, b){ return b.qv - a.qv; });
-      scTmp.candAll = cands.length; cands = cands.slice(0, 60); LSTOP = cands.slice(0, 40).map(function(c){ return c.sym; }); scTmp.matched = []; var sa = {};
+      scTmp.candAll = cands.length; cands = cands.slice(0, 60); LSTOP = cands.slice(0, 40).map(function(c){ return c.sym; }); ALLF = cands.map(function(c){ return {sym: c.sym, label: c.label}; }); scTmp.matched = []; var sa = {};
       gRows.forEach(function(r){ var e = matchFut(r, info, ticks); if (e && !sa[e.symbol]) { sa[e.symbol] = 1; scTmp.matched.push({a: r.addr.toLowerCase(), s: r.sym, f: e.symbol, qv: (ticks[e.symbol] && ticks[e.symbol].qv) || 0, pass: !!futE(r, info, ticks)}); } });
     } else {
       var arr = info.all.map(function(e){
@@ -3283,6 +3291,8 @@ $("thr").addEventListener("change", function(){
   this.value = settings.thr;
   saveSettings();
 });
+$("fmin24").addEventListener("change", function(){ var v = num(this.value.replace(",", ".")); settings.min24 = (v != null && v >= 0) ? v : 2000000; settings.fMin24 = settings.min24; this.value = settings.min24; saveSettings(); try { renderGainers(); } catch (e) {} });
+$("fmin1h").addEventListener("change", function(){ var v = num(this.value.replace(",", ".")); settings.min1h = (v != null && v >= 0) ? v : 500000; settings.fMin1h = settings.min1h; this.value = settings.min1h; saveSettings(); try { renderGainers(); } catch (e) {} });
 $("minliq").addEventListener("change", function(){
   settings.minLiq = num(this.value) || 0;
   saveSettings();
@@ -3748,7 +3758,7 @@ $("cpother").addEventListener("click", function(){ var b = ""; try { b = botAllT
 $("twin").addEventListener("input", updateWarn);
 loadSettings();
 $("thr").value = settings.thr;
-$("minliq").value = String(settings.minLiq);
+$("minliq").value = String(settings.minLiq); $("fmin24").value = settings.min24; $("fmin1h").value = settings.min1h;
 $("oithr").value = settings.oiThr;
 $("tkthr").value = settings.tkThr; $("tkminvu").value = settings.tkMinVu; $("tkminv1").value = settings.tkMinV1h;
 $("bpthr").value = settings.bpThr;
@@ -5758,7 +5768,7 @@ function botLines(p){
   if (E.p15 != null || E.vx != null) L.push((E.sig0 ? "Trg ob prvem signalu" : "Trg ob vstopu") + ": cena " + (m.join(" · ") || "–") + " · stanje 15 min: " + (E.st15 || "–") + ", 1 h: " + (E.st1 || "–") + " · OI 15 min " + sgn(E.o15) + " · vol " + fr(E.vx) + "x · taker 15 min " + fr(E.tkr) + " · L/S " + fr(E.ls) + " · funding " + (E.fu == null ? "–" : fr3(E.fu) + " %"));
   if (E.ak) L.push("Spot Alpha ob signalu (svečke 1 min, $): " + akTxt(E.ak));
   if (E.ak2) L.push("Spot Alpha ob vstopu (svečke 1 min, $): " + akTxt(E.ak2));
-  if (E.row) L.push((E.sig0 ? "Spot ob prvem signalu" : "Spot ob vstopu") + ": likv. " + usd(E.row.liq) + " · promet 1 h " + usd(E.row.v1) + " · DEX transakcije nak/prod 1 h " + E.row.b1 + ":" + E.row.s1 + " · 5 min " + sgn(E.row.m5) + " · 1 h " + sgn(E.row.h1) + (E.row.ok === false ? " · glavni bazen ni potrjen" : ""));
+  if (E.row && (E.row.liq != null || E.row.v1 != null)) L.push((E.sig0 ? "Spot ob prvem signalu" : "Spot ob vstopu") + ": likv. " + usd(E.row.liq) + " · promet 1 h " + usd(E.row.v1) + " · DEX transakcije nak/prod 1 h " + (E.row.b1 == null ? "–" : E.row.b1) + ":" + (E.row.s1 == null ? "–" : E.row.s1) + " · 5 min " + sgn(E.row.m5) + " · 1 h " + sgn(E.row.h1) + (E.row.ok === false ? " · glavni bazen ni potrjen" : ""));
   if (E.ev) L.push("Opozorila 30 min pred vstopom: " + (E.ev.length ? E.ev.join(", ") : "ni"));
   L.push("Pravila: " + (E.rule || p.v) + " · začetni stop " + P(p.e * (1 - botS0p(p) / 100)) + (p.v === "C" && !f.sOn ? " · cilj " + P(p.e * (1 + f.fixTgt / 100)) : ""));
   (p.log || []).forEach(function(l){ L.push("Spremljanje " + hhmm(l[0]) + ": " + l[1]); });
@@ -5909,6 +5919,125 @@ function manRender(){
   }));
   box.innerHTML = s;
 }
+/* ---------- 17. 12. (v32): 1-min svečke za VSE futures kovance iz skena, Alpha 1-min za kovance čez filter, epizode padca ---------- */
+var ALLF = [], AFK = {}, AFI = {n: 0, ok: 0, err: 0, last: 0, at: 0, na: 0}, afBusy = false, PDM = {};
+var PAD = (function(){ try { var a = JSON.parse(localStorage.getItem("ct_pad") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+/* pravilo (analiza 17. 12., 130 dogodkov / 31 kov.): od vrha zadnje 1 h −15 %, 3 h −25 % ali 6 h −30 %; en dogodek na kovanec v 6 h; spremljanje 24 h */
+var PAD_RULE = [[60, 15], [180, 25], [360, 30]];
+function padSave(){ PAD = PAD.slice(-150); try { lsPut("ct_pad", JSON.stringify(PAD)); } catch (e) {} }
+function pdAdd(sym, k){
+  var a = PDM[sym] || (PDM[sym] = []), now = Date.now();
+  k.forEach(function(x){
+    var t = Number(x[0]); if (!isFinite(t) || t + 60000 > now) return;
+    var t5 = Math.floor(t / 300000) * 300000, h = pf(x[2]), l = pf(x[3]), c = pf(x[4]), v = pf(x[7]) || 0;
+    if (!(c > 0)) return;
+    var last = a[a.length - 1];
+    if (last && last[0] === t5) { if (t > last[5]) { last[1] = Math.max(last[1], h); last[2] = Math.min(last[2], l); last[3] = c; last[4] += v; last[5] = t; } }
+    else if (!last || t5 > last[0]) a.push([t5, h, l, c, v, t]);
+  });
+  var cut = now - 7 * 3600000; while (a.length && a[0][0] < cut) a.shift();
+}
+function pdCheck(it){
+  var a = PDM[it.sym]; if (!a || a.length < 13) return;
+  var now = Date.now(), last = a[a.length - 1], c = last[3];
+  if (now - last[5] > 5 * 60000) return;
+  if (PAD.some(function(e){ return e.sym === it.sym && now - e.t0 < 6 * 3600000; })) return;
+  for (var r = 0; r < PAD_RULE.length; r++) {
+    var w = PAD_RULE[r][0], p = PAD_RULE[r][1], hi = 0, thi = 0, n = 0;
+    for (var i = a.length - 2; i >= 0 && a[i][0] >= last[0] - w * 60000; i--) { n++; if (a[i][1] > hi) { hi = a[i][1]; thi = a[i][0]; } }
+    if (n < w / 5 * 0.8 || !(hi > 0)) continue;
+    if (c <= hi * (1 - p / 100)) {
+      PAD.push({id: "P_" + it.sym + "_" + now, sym: it.sym, label: it.label || it.sym.replace(/USDT$/, ""), t0: now, hi: hi, thi: thi, px0: c, rule: "−" + p + " % v " + (w / 60) + " h", drop: r2((c / hi - 1) * 100, 10), lo: c, tlo: last[0], mxa: c, last: c, tl: last[0], pts: [[last[0], c, Math.round(last[4])]], st: "spremljam", t1: now + 24 * 3600000});
+      padSave(); return;
+    }
+  }
+}
+function pdTrack(it){
+  var a = PDM[it.sym]; if (!a || !a.length) return;
+  var ch = false, now = Date.now(), last = a[a.length - 1];
+  PAD.forEach(function(e){
+    if (e.sym !== it.sym || e.st !== "spremljam") return;
+    a.forEach(function(b){
+      if (b[0] < Math.floor(e.t0 / 300000) * 300000) return;
+      if (b[2] < e.lo) { e.lo = b[2]; e.tlo = b[0]; e.mxa = b[2]; ch = true; }
+      if (b[0] >= e.tlo && b[1] > e.mxa) { e.mxa = b[1]; ch = true; }
+    });
+    if (e.last !== last[3]) { e.last = last[3]; e.tl = last[0]; ch = true; }
+    var lp = e.pts[e.pts.length - 1];
+    if (!lp || last[0] - lp[0] >= 15 * 60000) {
+      var v = 0; a.forEach(function(b){ if (b[0] > last[0] - 15 * 60000) v += b[4]; });
+      e.pts.push([last[0], last[3], Math.round(v)]); ch = true;
+    }
+    if (now >= e.t1) { e.st = "končano"; ch = true; }
+  });
+  if (ch) padSave();
+}
+async function allTick(){
+  if (afBusy || window.ZB_OGLED || document.visibilityState !== "visible" || Date.now() < fBackoff) return;
+  afBusy = true;
+  try {
+    var m = {};
+    ALLF.forEach(function(x){ if (x && x.sym) m[x.sym] = x; });
+    PAD.forEach(function(e){ if (e.st === "spremljam" && !m[e.sym]) m[e.sym] = {sym: e.sym, label: e.label}; });
+    PAD.forEach(function(e){ if (e.st === "spremljam" && Date.now() >= e.t1) e.st = "končano"; });
+    var list = Object.keys(m).map(function(s){ return m[s]; }); AFI.n = list.length;
+    await pool(list, 4, async function(it){
+      var kt = AFK[it.sym], q = "/fapi/v1/klines?symbol=" + it.sym + "&interval=1m&" + (kt ? "startTime=" + (kt + 60000) + "&limit=60" : "limit=420"), k = null;
+      try { k = await fj(q); } catch (e) { AFI.err++; return; }
+      if (!Array.isArray(k) || !k.length) return;
+      AFI.ok++; AFI.last = Date.now();
+      candAdd(it.sym, "f", k); pdAdd(it.sym, k);
+      var done = k.filter(function(x){ return Number(x[0]) + 60000 <= Date.now(); });
+      if (done.length) AFK[it.sym] = Number(done[done.length - 1][0]);
+      pdCheck(it); pdTrack(it);
+    });
+    if (Date.now() - AFI.at > 290000 && typeof visibleRows === "function") {
+      AFI.at = Date.now();
+      var ar = visibleRows().filter(function(r){ return r.alphaId != null && !(futInfo && tickCache && matchFut(r, futInfo, tickCache)); });
+      AFI.na = ar.length;
+      for (var i = 0; i < ar.length && i < 30; i++) { try { await svAlphaSave(ar[i]); } catch (eA) {} }
+    }
+  } catch (e) {}
+  afBusy = false;
+  try { padRender(); } catch (eR) {}
+}
+setInterval(function(){ allTick(); }, 60000);
+setTimeout(function(){ allTick(); }, 30000);
+function padRender(){
+  var box = $("padbox"); if (!box) return;
+  var hh = function(ms){ return (ms / 3600000).toFixed(1).replace(".", ",") + " h"; };
+  var st = '<div class="cap">1-min futures svečke za ' + AFI.n + ' kovancev iz skena (uspešnih ' + AFI.ok + ', napak ' + AFI.err + (AFI.last ? ', zadnje ' + hhmm(AFI.last) : '') + ') · Alpha 1-min za ' + AFI.na + ' kovancev čez filter (vsakih 5 min). Pravilo: od vrha −15 % v 1 h, −25 % v 3 h ali −30 % v 6 h; spremljanje 24 h. Bot tega ne uporablja.</div>';
+  var A = PAD.slice().reverse().slice(0, 40);
+  if (!A.length) { box.innerHTML = st + '<div class="loading">Še ni epizod padca.</div>'; return; }
+  box.innerHTML = st + scTbl(["Začetek", "Kov.", "Padec", "Dno", "Odboj od dna", "Zdaj", "Stanje"], A.map(function(e){
+    var dno = (e.lo / e.px0 - 1) * 100, odb = (e.mxa / e.lo - 1) * 100, zd = (e.last / e.px0 - 1) * 100;
+    return [esc(fdt(e.t0)), esc(e.label), sgn(e.drop) + ' <small>(' + esc(e.rule) + ')</small>', sgn(dno) + ' <small>po ' + hh(e.tlo - e.t0 < 0 ? 0 : e.tlo - e.t0) + '</small>', sgn(odb), sgn(zd), esc(e.st)];
+  }));
+}
+setTimeout(function(){ try { padRender(); } catch (e) {} }, 3000);
+/* ---------- 17. 12. (v32): za način ogleda na strežniku – opozorila (pop-up) in razdelki Dnevnika ---------- */
+window.zbAlerts = function(){ return alertLog.slice(0, 10); };
+window.zbAlertShow = function(vsa, nw){
+  /* vsa = zadnja opozorila strežnika (prikaz), nw = nova (zvok, vibracija, obvestilo) */
+  if (Array.isArray(vsa)) { alertLog = vsa.slice(0, 10); try { renderAlerts(); } catch (e) {} }
+  if (!nw || !nw.length) return;
+  try { beep(); } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  try {
+    var N = window.__zbN;
+    if (N && N.permission === "granted") nw.slice(0, 3).forEach(function(a){
+      var t = a.sym, o = {body: a.rest, tag: "zb" + a.sym + a.time};
+      if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function(reg){ reg.showNotification(t, o); }).catch(function(){ try { new N(t, o); } catch (e2) {} });
+      else new N(t, o);
+    });
+  } catch (e) {}
+};
+window.zbDnevnik = function(){
+  try { renderScans(); } catch (e) {} try { renderHealth(); } catch (e) {} try { renderLeaders(); } catch (e) {}
+  var o = {};
+  ["trtop2", "trspot2", "lgleaders", "lgtopbox", "scsum", "sclists", "hlcheck", "hllog", "padbox"].forEach(function(id){ var el = $(id); if (el) o[id] = el.innerHTML; });
+  return o;
+};
 function botDetRender(){
   var box = $("botdet");
   if (!box) return;
