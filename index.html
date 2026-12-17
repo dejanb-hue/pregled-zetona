@@ -411,7 +411,7 @@ var CHAINS = {
 };
 
 var $ = function(id){return document.getElementById(id);};
-var APP_VER = "v32 · 17. 12. 2026 · epizode padca, 1-min vse futures, Alpha filtri, ogled strežnika";
+var APP_VER = "v33 · 17. 12. 2026 · epizode padca, 1-min vse futures, Alpha filtri, ogled strežnika (pop-up brez obvestil telefona)";
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 var rawFetch = window.fetch.bind(window);
 function fetchNow(url, opt){
@@ -6023,14 +6023,7 @@ window.zbAlertShow = function(vsa, nw){
   if (!nw || !nw.length) return;
   try { beep(); } catch (e) {}
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
-  try {
-    var N = window.__zbN;
-    if (N && N.permission === "granted") nw.slice(0, 3).forEach(function(a){
-      var t = a.sym, o = {body: a.rest, tag: "zb" + a.sym + a.time};
-      if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function(reg){ reg.showNotification(t, o); }).catch(function(){ try { new N(t, o); } catch (e2) {} });
-      else new N(t, o);
-    });
-  } catch (e) {}
+  /* 17. 12.: brez obvestil telefona/ure – samo pop-up v aplikaciji z zvokom in vibracijo; ntfy ostane samo za vstope/izstope bota */
 };
 window.zbDnevnik = function(){
   try { renderScans(); } catch (e) {} try { renderHealth(); } catch (e) {} try { renderLeaders(); } catch (e) {}
