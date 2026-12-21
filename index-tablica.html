@@ -378,7 +378,11 @@ body[data-t="cg"] [data-tab="cg"]{display:block}
   <div class="card" id="botdet" style="padding:4px 10px"></div>
   </div>
   <div data-tab="cg">
-  <h2 style="margin-top:4px">Skupni promet · vse borze (CoinGecko)<span class="info" role="button" tabindex="0" data-info="sec_cg" aria-label="Razlaga">ⓘ</span></h2>
+  <h2 style="margin-top:4px">Rasti in prometi · strežnik<span class="info" role="button" tabindex="0" data-info="sec_arh" aria-label="Razlaga">ⓘ</span></h2>
+  <div class="row" style="flex-wrap:wrap;align-items:center;gap:6px"><select id="arhper"><option value="0">15 min</option><option value="1" selected>1 h</option><option value="2">4 h</option><option value="3">24 h</option></select><select id="arhn"><option value="5">top 5</option><option value="10" selected>top 10</option><option value="20">top 20</option></select><select id="arhvr"><option value="vse">Spot + futures</option><option value="spot">Samo spot</option><option value="fut">Samo futures</option></select><label class="tiny" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="arhflt" checked>samo v filtru</label><button class="ghost small" id="arhref">Osveži</button></div>
+  <div class="cap" id="arhst" style="margin-top:6px"></div>
+  <div id="arhout"></div>
+  <h2>Skupni promet · vse borze (CoinGecko)<span class="info" role="button" tabindex="0" data-info="sec_cg" aria-label="Razlaga">ⓘ</span></h2>
   <p class="note">Ko gre kovanec v opazovanje bota, aplikacija prebere skupni spot promet vseh borz s CoinGecka, nato vsakih 15 min, dokler je kovanec v opazovanju ali odprti poziciji (največ 6 h). Brez ključa: največ ~3 klici na minuto iz te naprave.</p>
   <div class="card" id="cgstat" style="padding:8px 14px"></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap;align-items:center"><select id="cgper"><option value="24">Zadnjih 24 h</option><option value="72">Zadnje 3 dni</option><option value="336">Vse (14 dni)</option></select><button class="ghost small" id="cgref">Osveži prikaz</button><button class="ghost small" id="cgcp">Kopiraj</button></div>
@@ -413,7 +417,7 @@ var CHAINS = {
 var $ = function(id){return document.getElementById(id);};
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 /* ---------- shramba: podatki v pomnilniku, zapis na disk z zamikom (različica za šibkejše naprave) ---------- */
-var APP_VER = "v34 · 20. 12. 2026 · varianta N (sprožilec cena + omejitev kovanca 5 vstopov / 6 h)";
+var APP_VER = "v35 · 21. 12. 2026 · rasti in prometi s strežnika (arhivar) v zavihku Promet";
 var LSC = {}, LSD = {}, LSQ = {}, LSZ = {}, lsTimer = null, LS_DELAY = 15000;
 var LSS = {n: 0, last: 0, max: 0, at: 0, err: 0, quota: 0};
 function lsGet(key, def){
@@ -538,6 +542,7 @@ var INFO = {
   sec_top6: ["Top kovanci 6 h", "Do 5 futures kovancev z najvišjo rastjo volumna v zadnjih 6 h (iz dnevnika) in do 3 Alpha kovanci brez futures (po rasti cene v 1 h). Vsak ima tabelo po 30 min kot v Pregledu žetona. Oranžna številka = ekstrem (promet nad 2x mediane, cena nad 3 %, OI nad pragom, taker nad 1,5 ali pod 0,67). Dog. = kratice signalov in opozoril. " + ABBR],
   sec_dflow: ["Promet po vrsti trgovcev · zbirka", "Kovanci, za katere si v zavihku Žeton zbiral trgovanja (največ 4, zadnjih 24 h). Deleži normalnih trgovcev, kitov in botov so del prometa v izbranem oknu. Neto = nakupi minus prodaje brez botov. Razvrstitev je ocena po pravilih, lovci na Alpha točke so pogosto videti kot boti. Tapni kovanec za podrobnosti po urah."],
   sec_health: ["Zdravje podatkov", "Kontrolni seznam virov (Alpha/DEXScreener, futures, GeckoTerminal) in kovancev z luknjami. Težave se beležijo z začetkom in trajanjem, stran jih skuša sama rešiti (do 2 poskusa, drug vir). Pop. = število poskusov popravka. Brez 5 min ali 1 h pri kovancu brez trgovanj ni težava. Vrstica Odzivnost strani pove, ali je stran zmrznila ali ni tekla."],
+  sec_arh: ["Rasti in prometi (strežnik)", "Podatke zbira program arhivar na strežniku za vse Alpha kovance s prometom 24 h ≥ 1 M $ in likvidnostjo ≥ 50 K $ ter njihove futures (1-min svečke, OI, L/S, taker, funding, Web3). Obdobje: sprememba cene in promet v zadnjih 15 min / 1 h / 4 h / 24 h. x = promet obdobja proti povprečju enako dolgih obdobij pred tem (do 24-krat dlje nazaj). Spot cena in promet iz Binance Web3 (polni DEX promet), sicer iz Alpha svečk; F = kovanec ima futures. Nakupi 1 h = delež nakupov v Web3 prometu zadnje ure. Taker nak. = delež agresivnih nakupov v futures prometu. Samo v filtru = filter aplikacije (Alpha promet 24 h ≥ 2 M $ in likvidnost ≥ 100 K $; futures: pripadajoči Alpha kovanec v filtru ali futures promet 24 h ≥ 50 M $). Rast/padec spot upoštevata samo kovance s prometom obdobja ≥ 10 K $. Osveži se vsako minuto, dokler je zavihek odprt. Deluje samo prek strežnika (Tailscale), ne na GitHub strani. Samo informativno."],
   sec_ana: ["Analiza podatkov", "Prilepi besedilo iz gumba »Kopiraj: ostali podatki«. Izračun poteka lokalno: najboljši in najslabši spot, futures stanja, signali in opozorila po skupinah (povprečje in delež pozitivnih izidov), zgodovina posnetkov in dnevni povzetki. Majhen vzorec ni dokaz."],
   sec_botdet: ["Podrobnosti pozicij", "Vstop: kateri pogoji so sprožili pozicijo (taker skok, potrditev z volumnom ali OI, trend), stanje trga (cena po oknih, stanje iz cene in OI, taker, L/S, funding), spot podatki in opozorila v zadnjih 30 min, stroški in zdrs.\nSpremljanje: trail se začne, stop se dvigne, prag velike rasti z delno prodajo.\nIzstop: razlog (začetni stop, trail stop, cilj, čas), svečka izstopa (OHLC, promet proti prejšnjim 5 min, delež agresivnih nakupov), vrh, padec od vrha, bruto in neto rezultat. Stari zapisi brez podrobnosti kažejo samo kontekst ob vstopu. Isti podatki so v gumbu Kopiraj zapise in v Kopiraj: ostali podatki."],
   sec_bot: ["Papirnati bot", "Sprožilec: taker skok z razmerjem nakupi/prodaje nad pragom. A = sprožilec + potrditev (rast volumna ali OI) + trend (cena 15 min in 1 h nad 0), trail stop. B = samo sprožilec, trail (kontrola). C = kot A, a pri nastavljeni rasti (privzeto +10 %) proda del (50 %), stop dvigne na vstopno ceno, preostanek teče s trail stopom (15 % pod vrhom).\nSprožilec velja tudi za rast cene futures (15 min, 30 min, 1 h) ob OI ≥ 0, ne samo za taker skok; tak signal gre skozi isto opazovanje in preverjanje zgodovine.\nTrail: začetni stop pod vstopom. Ko rast doseže prag začetka, je stop pod najvišjo ceno za razdaljo do praga. Nad pragom velike rasti je razdalja delež rasti (npr. 50 %: pri +20 % je stop −10 %, pri +30 % −15 %). Ob pragu se proda nastavljen del pozicije. Odstotek »prodaj del« je moja razlaga tvojega opisa.\nV isti svečki velja konzervativno: najprej stop. Vstop in izstop vsebujeta provizijo in zdrs iz likvidnosti. Majhen vzorec ni dokaz.\nOpazovanje: signal ne odpre pozicije takoj. Bot spremlja 1-min svečke najmanj »opazovanje« minut (največ do zgornje meje). Zavrne, če cena pade za več kot nastavljeni prag ali če zgodovina kaže samo kratek skok (15 min je več kot 70 % rasti 3 h, ali 3 h ni v rasti). Vstopi šele, ko je cena nad ceno signala, zadnja svečka raste in zelena, agresivnih nakupov je vsaj 50 %. Zavrnjeni signali so v tabeli Opazovanje.\nLestvica: pri nastavljenih rastih (7 stopenj) se proda del začetne pozicije. Ko iztržek prodaj doseže vložek, preostanek teče s širokim trail stopom (privzeto 40 % pod vrhom) in ni omejen z največ urami (do 28-kratnika). Pred tem je trail ožji pri nizki rasti in širši pri visoki. Stop se ne zniža nikoli; od lestvice 2 je zaklenjen del dosežene rasti (privzeto 40 %).\nPo prvi prodaji (pri vseh različicah) se stop takoj dvigne na vstopno ceno s stroški in se nato ne zniža; z izklopljeno nastavitvijo je spodnja meja cena, pri kateri je skupni izid (prodani del + preostanek, s stroški) 0. Trail pred prvo prodajo se začne šele, ko je njegov stop nad vstopno ceno (s stroški). D: trend sprožilec brez skoka (rast 30 min 3–12 %, 15 min nad 0 do 5 %, 1 h ne šibkejša od 30 min, OI 30 min nad −2 %), izstop kot C.\nEMA: pri signalih, opozorilih in botu se zapiše stanje EMA 6/24/96/192 na 5-min svečkah (zadnja zaprta svečka ob času signala; 700 svečk za zaganjanje). Samo zapis, bot po tem ne odloča. Namen: kasneje preveriti, koliko signalov z bikovskim ali prehodnim stanjem je bilo pozitivnih.\nOpozorila EMA (5 min, zaprte svečke): korak 1/3 = 6 nad 192 (pogojni bullish), 2/3 = 24 nad 192, 3/3 = 96 nad 192, nato polni bullish (6 > 24 > 96 > 192). Obratno: oslabitev (6 pod 24, struktura še bikovska), obrat (6 pod 192) in polni medvedji (192 > 96 > 24 > 6). Stanje EMA se vzdržuje sproti iz svečk, ob prvem pregledu kovanca se enkrat naloži 700 svečk. Ista opozorila so v dnevniku signalov z izidi 15 min do 3 h.\nSvečke: z nastavitvijo »samo telo in zaprte« bot za stop, vrh, prodaje, mirovanje in opazovanje uporablja telo svečke (odprtje in zaprtje) in samo zaprte 1-min svečke; sence (high/low) se ne štejejo. Stop se zato lahko sproži do minuto kasneje.\nMirovanje: če v oknu cena skoraj ne niha (razpon pod pragom) in vrh ni dosegel praga, bot izstopi po zadnji ceni; prav tako po nastavljenih minutah brez rasti. Izstop je po zaprtju svečke, dejanska cena je lahko slabša."],
@@ -6766,6 +6771,7 @@ function showTab(t){
   if (t === "log") { renderTop6(false); renderTraders(); renderScans(); }
   if (t === "bot") botRender();
   if (t === "cg" && typeof cgRender === "function") { try { cgRender(); } catch (e) {} }
+  if (t === "cg" && typeof arhShow === "function") { try { arhShow(); } catch (e) {} }
   if (t === "gr" && typeof renderGr === "function") { try { renderGr(); } catch (e) {} }
   window.scrollTo(0, 0);
 }
@@ -6868,6 +6874,92 @@ function analyze(t){
 }
 $("anago").addEventListener("click", function(){ $("anabox").innerHTML = analyze($("anain").value); });
 $("anaclr").addEventListener("click", function(){ $("anain").value = ""; $("anabox").innerHTML = ""; });
+/* ---------- 21. 12.: rasti in prometi iz arhivarja na strežniku (zavihek Promet; /arh/api/pregled; samo v načinu ogleda) ---------- */
+var ARH = {d: null, t: 0, err: "", busy: false, tm: null, on: false};
+var ARHP = ["15 min", "1 h", "4 h", "24 h"];
+function arhSet(){ try { return JSON.parse(localStorage.getItem("arh_set") || "{}") || {}; } catch (e) { return {}; } }
+function arhSave(){ try { localStorage.setItem("arh_set", JSON.stringify({p: $("arhper").value, n: $("arhn").value, f: $("arhflt").checked, v: $("arhvr").value})); } catch (e) {} }
+function arhLoad(){
+  if (ARH.busy || !window.ZB_OGLED) return;
+  ARH.busy = true; arhStat();
+  fetch("/arh/api/pregled", {cache: "no-store"}).then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function(j){ ARH.d = j; ARH.t = Date.now(); ARH.err = ""; })
+    .catch(function(e){ ARH.err = String(e && e.message || e); })
+    .then(function(){ ARH.busy = false; arhRender(); });
+}
+function arhTick(){
+  clearTimeout(ARH.tm);
+  if (document.body.getAttribute("data-t") !== "cg") { ARH.on = false; return; }
+  if (document.visibilityState === "visible" && Date.now() - ARH.t > 55000) arhLoad();
+  ARH.tm = setTimeout(arhTick, 60000);
+}
+function arhShow(){
+  if (!$("arhout")) return;
+  if (!window.ZB_OGLED) { $("arhst").textContent = "Ti podatki se prikažejo, ko aplikacijo odpreš prek strežnika (Tailscale). Na tej napravi je spodaj samo skupni promet CoinGecko."; return; }
+  arhRender(); ARH.on = true; ARH.t = 0; arhTick();
+}
+function arhStat(){
+  var d = ARH.d, el = $("arhst"); if (!el) return;
+  var t = function(ms){ return ms ? new Date(ms).toLocaleTimeString("sl-SI", {hour: "2-digit", minute: "2-digit"}) : "?"; };
+  var s = ARH.busy ? "Nalagam s strežnika … " : "";
+  if (ARH.err) s += "Arhivar ni dosegljiv (" + ARH.err + "). Preveri: sudo systemctl status arhivar in tailscale serve status (pot /arh).";
+  else if (d) {
+    var fa = d.alpha.filter(function(x){ return x.filt; }).length, ff = d.fut.filter(function(x){ return x.filt; }).length;
+    s += "Arhivar · izračun " + t(d.t) + " · Alpha " + d.alpha.length + " (v filtru " + fa + "), futures " + d.fut.length + " (" + ff + ")";
+    if (d.od && d.t - d.od < 24.5 * 3600000) s += " · zbira od " + new Date(d.od).toLocaleString("sl-SI", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) + " – daljša obdobja še nimajo podatkov";
+    if (!d.nalozeno) s += " · nalaga zgodovino …";
+  }
+  el.textContent = s;
+}
+function arhRender(){
+  var box = $("arhout"); if (!box) return;
+  arhStat();
+  var d = ARH.d; if (!d) { box.innerHTML = ""; return; }
+  var i = +$("arhper").value, n = +$("arhn").value || 10, flt = $("arhflt").checked, vr = $("arhvr").value, P = ARHP[i] || "";
+  var g = function(a){ return a && a[i] != null ? a[i] : null; };
+  var top = function(arr, f, desc, cond){ return arr.filter(function(x){ return f(x) != null && (!cond || cond(x)); }).sort(function(p, q){ return desc ? f(q) - f(p) : f(p) - f(q); }).slice(0, n); };
+  var xx = function(v){ return v == null ? "–" : esc(fr(v)) + "x"; }, pp = function(v){ return v == null ? "–" : Math.round(v) + " %"; };
+  var A = d.alpha.filter(function(x){ return !flt || x.filt; }), F = d.fut.filter(function(x){ return !flt || x.filt; });
+  var SH = ["Žeton", "Cena", "Promet", "x", "Likv.", "Nakupi 1 h"];
+  var sr = function(x){ return [esc(x.s) + (x.f ? ' <span class="stat">F</span>' : ''), cv(g(x.c)), g(x.v) == null ? "–" : esc(usd(g(x.v))), xx(g(x.x)), x.liq == null ? "–" : esc(usd(x.liq)), pp(x.bp)]; };
+  var FH = ["Kovanec", "Cena", "Promet", "Vol x", "OI", "Taker nak.", "L/S top"];
+  var frw = function(x){ return [esc(x.l || x.s), cv(g(x.c)), g(x.v) == null ? "–" : esc(usd(g(x.v))), xx(g(x.x)), cv(g(x.o)), pp(g(x.b)), x.lsp == null ? "–" : esc(fr(x.lsp))]; };
+  var zivo = function(x){ return (g(x.v) || 0) >= 10000; };
+  var h = "";
+  if (vr !== "fut") {
+    h += tbl("Spot: največja rast · " + P, SH, top(A, function(x){ return g(x.c); }, true, function(x){ return zivo(x) && g(x.c) > 0; }).map(sr));
+    h += tbl("Spot: največji padec · " + P, SH, top(A, function(x){ return g(x.c); }, false, function(x){ return zivo(x) && g(x.c) < 0; }).map(sr));
+    h += tbl("Spot: največji promet · " + P, SH, top(A, function(x){ return g(x.v); }, true).map(sr));
+    h += tbl("Spot: rast prometa (x povprečja) · " + P, SH, top(A, function(x){ return g(x.x); }, true, zivo).map(sr));
+    h += tbl("Spot: promet / likvidnost · " + P, SH, top(A, function(x){ return x.liq > 0 && g(x.v) != null ? g(x.v) / x.liq : null; }, true).map(sr));
+    h += tbl("Spot: nakupni pritisk (Web3, 1 h)", SH, top(A, function(x){ return x.bp; }, true, function(x){ return (x.w1 || 0) >= 100000; }).map(sr));
+  }
+  if (vr !== "spot") {
+    h += tbl("Futures: največja rast cene · " + P, FH, top(F, function(x){ return g(x.c); }, true, function(x){ return g(x.c) > 0; }).map(frw));
+    h += tbl("Futures: največji padec cene · " + P, FH, top(F, function(x){ return g(x.c); }, false, function(x){ return g(x.c) < 0; }).map(frw));
+    h += tbl("Futures: rast volumna (x povprečja) · " + P, FH, top(F, function(x){ return g(x.x); }, true).map(frw));
+    h += tbl("Futures: rast OI · " + P, FH, top(F, function(x){ return g(x.o); }, true, function(x){ return g(x.o) > 0; }).map(frw));
+    h += tbl("Futures: padec OI · " + P, FH, top(F, function(x){ return g(x.o); }, false, function(x){ return g(x.o) < 0; }).map(frw));
+    h += tbl("Futures: cena ↑ in OI ↑ · " + P, FH, top(F, function(x){ return g(x.c) + g(x.o); }, true, function(x){ return g(x.c) > 0 && g(x.o) > 0; }).map(frw));
+    h += tbl("Futures: taker nakupi (delež prometa) · " + P, FH, top(F, function(x){ return g(x.b); }, true, function(x){ return (g(x.v) || 0) >= 50000; }).map(frw));
+    h += tbl("Futures: funding (najbolj od nič)", ["Kovanec", "Funding", "Cena " + P, "OI " + P, "L/S top"], top(F, function(x){ return x.fund == null ? null : Math.abs(x.fund); }, true).map(function(x){ return [esc(x.l || x.s), esc(fr3(x.fund)) + " %", cv(g(x.c)), cv(g(x.o)), x.lsp == null ? "–" : esc(fr(x.lsp))]; }));
+  }
+  if (vr === "vse") {
+    var fm = {}; d.fut.forEach(function(x){ fm[x.s] = x; });
+    var both = A.filter(function(x){ return x.f && fm[x.f]; });
+    h += tbl("Spot + futures: največji gibalci · " + P, ["Žeton", "Spot", "Futures", "OI", "Vol x fut."], top(both, function(x){ var a = g(x.c); return a == null ? null : Math.abs(a); }, true).map(function(x){ var f = fm[x.f]; return [esc(x.s), cv(g(x.c)), cv(g(f.c)), cv(g(f.o)), xx(g(f.x))]; }));
+  }
+  box.innerHTML = h || '<div class="cap">Za izbrano obdobje še ni dovolj podatkov.</div>';
+}
+(function(){
+  if (!$("arhper")) return;
+  var s = arhSet();
+  if (s.p != null) $("arhper").value = s.p; if (s.n) $("arhn").value = s.n; if (s.f != null) $("arhflt").checked = !!s.f; if (s.v) $("arhvr").value = s.v;
+  ["arhper", "arhn", "arhflt", "arhvr"].forEach(function(id){ $(id).addEventListener("change", function(){ arhSave(); arhRender(); }); });
+  $("arhref").addEventListener("click", function(){ ARH.t = 0; arhLoad(); });
+  document.addEventListener("visibilitychange", function(){ if (ARH.on && document.visibilityState === "visible") arhTick(); });
+  if (document.body.getAttribute("data-t") === "cg") arhShow();
+})();
 $("anapaste").addEventListener("click", async function(){
   try { var t = await navigator.clipboard.readText(); if (t) { $("anain").value = t; $("anabox").innerHTML = analyze(t); } }
   catch (e) { $("anabox").innerHTML = '<div class="msg">Brskalnik ni dovolil dostopa do odložišča. Prilepi besedilo ročno.</div>'; }
