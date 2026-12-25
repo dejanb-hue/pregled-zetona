@@ -415,7 +415,7 @@ var CHAINS = {
 };
 
 var $ = function(id){return document.getElementById(id);};
-var APP_VER = "v35 · 21. 12. 2026 · rasti in prometi s strežnika (arhivar) v zavihku Promet";
+var APP_VER = "v36 · 25. 12. 2026 · osveževanje v ozadju (ogled prek strežnika), potrditev sprememb nastavitev bota";
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 var rawFetch = window.fetch.bind(window);
 function fetchNow(url, opt){
@@ -6629,6 +6629,16 @@ document.addEventListener("change", function(e){
   if (!k || !(k in BDEF)) return;
   var v = typeof BDEF[k] === "boolean" ? t.checked : num(String(t.value).replace(",", "."));
   if (v == null || (typeof v === "number" && v < 0 && ["h3Rej", "trOi", "eOi", "eP15", "gLsA"].indexOf(k) < 0)) { t.value = BCFG[k]; return; }
+  /* 25. 12. (v36): potrditev vsake spremembe, da se česa ne izklopi po nesreči */
+  var old = BCFG[k];
+  if (v === old) return;
+  var lq = BLAB.filter(function(q){ return q[0] === k; })[0], ime = (BNUM[k] ? BNUM[k] + " " : "") + (lq ? lq[1] : k);
+  var vpr = typeof v === "boolean" ? (v ? "VKLOPIM" : "IZKLOPIM") + ":\n" + ime + "?" : "Spremenim:\n" + ime + "\niz " + old + " v " + v + "?";
+  if (typeof confirm === "function" && !confirm(vpr)) {
+    if (typeof v === "boolean") t.checked = !!old; else t.value = old;
+    $("botmsg").textContent = "Preklicano" + (BNUM[k] ? " (" + BNUM[k] + ")" : "") + " – ostane " + (typeof old === "boolean" ? (old ? "vklopljeno" : "izklopljeno") : old) + ".";
+    return;
+  }
   BCFG[k] = v; try { localStorage.setItem(BCK, JSON.stringify(BCFG)); } catch (e2) {}
   $("botmsg").textContent = "Shranjeno" + (BNUM[k] ? " (" + BNUM[k] + ")" : "") + ". Velja za nove pozicije.";
 });
@@ -6794,6 +6804,92 @@ function analyze(t){
 }
 $("anago").addEventListener("click", function(){ $("anabox").innerHTML = analyze($("anain").value); });
 $("anaclr").addEventListener("click", function(){ $("anain").value = ""; $("anabox").innerHTML = ""; });
+/* ---------- 25. 12. (v36): način ogleda – osveževanje v ozadju brez ponovnega nalaganja strani ----------
+   Vsako minuto (ko je stran vidna) prenese spremenjene podatke s strežnika (/api/ls, /api/ls-get), jih vpiše v shrambo in
+   znova izriše odprt zavihek. Zbiralnikov samodejni ponovni zagon strani (vsakih ~2 min) se zadrži, dokler osveževanje deluje.
+   Celotna stran se znova naloži samo: ko je aplikacija v ozadju (in je stara > 10 min), ob spremembi nastavitev na strežniku,
+   ali če osveževanje 3 min ne uspe (takrat spet prevzame zbiralnik). */
+var ZBS = {ok: 0, err: "", n: 0, busy: false, t0: Date.now(), tm: null, cak: false, sh: null};
+var ZBS_SKIP = {ct_tab: 1, ct_hb: 1};
+var ZBS_POLNO = {ct_set: 1, ct_botcfg: 1, ct_botcfgs: 1};
+var ZBS_GLOB = {
+  ct_bot: function(v){ BST = cfgRes(Array.isArray(v) ? v : []); },
+  ct_botw: function(v){ BW = cfgRes(Array.isArray(v) ? v : []); },
+  ct_rew: function(v){ RW = cfgRes(Array.isArray(v) ? v : []); },
+  ct_man: function(v){ MAN = Array.isArray(v) ? v : []; },
+  ct_shd: function(v){ SHD = Array.isArray(v) ? v : []; },
+  ct_nzl: function(v){ NZL = Array.isArray(v) ? v : []; },
+  ct_pad: function(v){ PAD = Array.isArray(v) ? v : []; },
+  ct_trk: function(v){ TRK = v && typeof v === "object" && !Array.isArray(v) ? v : {}; },
+  ct_spq: function(v){ SPQ = v && typeof v === "object" ? v : {}; },
+  ct_ema: function(v){ EMS = v && typeof v === "object" ? v : {}; }
+};
+function zbsJson(u, telo){
+  return fetch(u, telo ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(telo), cache: "no-store"} : {cache: "no-store"})
+    .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+}
+function zbsTipka(){ var a = document.activeElement; return !!(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); }
+function zbsPolno(){ try { if (typeof window.zbOsvezi === "function") window.zbOsvezi(); else location.replace("/"); } catch (e) {} }
+async function zbsSync(){
+  if (ZBS.busy || !window.ZB_OGLED) return;
+  ZBS.busy = true;
+  try {
+    var j = await zbsJson("/api/ls");
+    var H = {}; try { H = JSON.parse(localStorage.getItem("zb_h") || "{}") || {}; } catch (e) {}
+    var rabim = Object.keys(j.h || {}).filter(function(k){
+      if (ZBS_SKIP[k]) return false;
+      var hv = String(H[k] || "").split(":"), v0 = localStorage.getItem(k);
+      return hv[0] !== j.h[k] || v0 === null || String(v0.length) !== hv[1];
+    });
+    var polno = false, sprem = [];
+    if (rabim.length) {
+      var v = await zbsJson("/api/ls-get", {keys: rabim});
+      rabim.forEach(function(k){
+        if (v[k] == null) return;
+        // nastavitve: celotno nalaganje (stran jih ima tudi v pomnilniku), a samo, ko so se spremenile NA STREŽNIKU od prejšnjega branja
+        if (ZBS_POLNO[k]) { if (ZBS.sh && ZBS.sh[k] && ZBS.sh[k] !== j.h[k]) polno = true; return; }
+        try { localStorage[k] = v[k]; H[k] = j.h[k] + ":" + v[k].length; } catch (e) { return; } // localStorage[k] = … ne sproži pošiljanja nastavitev na strežnik
+        try { if (typeof LSC !== "undefined") { delete LSC[k]; delete LSD[k]; } } catch (e) {}
+        if (ZBS_GLOB[k]) { try { ZBS_GLOB[k](JSON.parse(v[k])); } catch (e) {} }
+        sprem.push(k);
+      });
+      try { localStorage.zb_h = JSON.stringify(H); } catch (e) {}
+    }
+    ZBS.sh = {}; Object.keys(ZBS_POLNO).forEach(function(k){ if (j.h && j.h[k]) ZBS.sh[k] = j.h[k]; });
+    try { localStorage.zb_t = String(j.t || Date.now()); } catch (e) {}
+    ZBS.ok = Date.now(); ZBS.err = ""; ZBS.n += sprem.length;
+    if (polno) { ZBS.cak = true; }
+    if (sprem.length) zbsIzris();
+  } catch (e) { ZBS.err = String(e && e.message || e); }
+  ZBS.busy = false;
+  if (ZBS.cak && !zbsTipka()) { ZBS.cak = false; zbsPolno(); }
+}
+function zbsIzris(){
+  var t = document.body.getAttribute("data-t");
+  if (zbsTipka()) return;
+  try {
+    if (t === "bot") botRender();
+    else if (t === "sig") { renderSigs(); }
+    else if (t === "cg" && typeof cgRender === "function") cgRender();
+  } catch (e) {}
+}
+function zbsKrog(){
+  clearTimeout(ZBS.tm);
+  if (document.visibilityState === "visible") zbsSync();
+  ZBS.tm = setTimeout(zbsKrog, 60000);
+}
+if (window.ZB_OGLED) {
+  setTimeout(zbsKrog, 20000);
+  // Zbiralnik (SHIM) stran znova naloži po 45 s brez dotika; dokler osveževanje v ozadju deluje (zadnje uspešno < 3 min), mu to zadržimo.
+  (function ziv(){
+    if (document.visibilityState === "visible" && ZBS.ok && Date.now() - ZBS.ok < 180000) { try { window.dispatchEvent(new Event("scroll")); } catch (e) {} }
+    setTimeout(ziv, 30000);
+  })();
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "hidden" && Date.now() - ZBS.t0 > 600000) zbsPolno(); // v ozadju: sveža stran za naslednji ogled (nova različica, arhivi)
+    else if (document.visibilityState === "visible") zbsKrog();
+  });
+}
 /* ---------- 21. 12.: rasti in prometi iz arhivarja na strežniku (zavihek Promet; /arh/api/pregled; samo v načinu ogleda) ---------- */
 var ARH = {d: null, t: 0, err: "", busy: false, tm: null, on: false};
 var ARHP = ["15 min", "1 h", "4 h", "24 h"];
