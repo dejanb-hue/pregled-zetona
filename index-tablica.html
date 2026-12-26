@@ -417,7 +417,7 @@ var CHAINS = {
 var $ = function(id){return document.getElementById(id);};
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 /* ---------- shramba: podatki v pomnilniku, zapis na disk z zamikom (različica za šibkejše naprave) ---------- */
-var APP_VER = "v38 · 26. 12. 2026 · pametni denar v zavihku Promet (signali, pritok, oznaka SM)";
+var APP_VER = "v39 · 26. 12. 2026 · počiščena opozorila se ne vračajo, pametni denar: prazne tabele z obvestilom";
 var LSC = {}, LSD = {}, LSQ = {}, LSZ = {}, lsTimer = null, LS_DELAY = 15000;
 var LSS = {n: 0, last: 0, max: 0, at: 0, err: 0, quota: 0};
 function lsGet(key, def){
@@ -3233,7 +3233,11 @@ document.addEventListener("click", function(e){
     run();
     return;
   }
-  if (t.id === "clearalerts") { alertLog = []; renderAlerts(); }
+  if (t.id === "clearalerts") {
+    /* 26. 12. (v39): počiščena opozorila si zapomni, da se iz strežnika (način ogleda) ne prikažejo znova */
+    try { var sk = JSON.parse(localStorage.getItem("zb_alskip") || "[]") || []; alertLog.forEach(function(a){ sk.push((a.sym || "") + "|" + (a.rest || "") + "|" + (a.time || "")); }); localStorage.setItem("zb_alskip", JSON.stringify(sk.slice(-200))); } catch (eSk) {}
+    alertLog = []; renderAlerts();
+  }
 });
 document.addEventListener("toggle", function(e){
   var d = e.target;
@@ -6107,7 +6111,10 @@ setTimeout(function(){ try { padRender(); } catch (e) {} }, 3000);
 window.zbAlerts = function(){ return alertLog.slice(0, 10); };
 window.zbAlertShow = function(vsa, nw){
   /* vsa = zadnja opozorila strežnika (prikaz), nw = nova (zvok, vibracija, obvestilo) */
-  if (Array.isArray(vsa)) { alertLog = vsa.slice(0, 10); try { renderAlerts(); } catch (e) {} }
+  var sk = {}; try { (JSON.parse(localStorage.getItem("zb_alskip") || "[]") || []).forEach(function(k){ sk[k] = 1; }); } catch (eSk) {}
+  var ok = function(a){ return a && !sk[(a.sym || "") + "|" + (a.rest || "") + "|" + (a.time || "")]; };
+  if (Array.isArray(vsa)) { alertLog = vsa.filter(ok).slice(0, 10); try { renderAlerts(); } catch (e) {} }
+  nw = Array.isArray(nw) ? nw.filter(ok) : nw;
   if (!nw || !nw.length) return;
   try { beep(); } catch (e) {}
   try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
@@ -7079,6 +7086,7 @@ function arhRender(){
     var pc = function(a, b){ return a > 0 && b > 0 ? cv((b / a - 1) * 100) : "–"; };
     var vr = {"56": "BSC", "CT_501": "Sol", "8453": "Base"};
     var sig = (d.sm.sig || []).filter(function(x){ return !flt || x.al; }).slice(0, n * 2);
+    if (!sig.length) h += '<div class="cap"><b>Pametni denar: zadnji signali (24 h)' + (flt ? ' · samo Alpha' : '') + '</b><br>Ni signalov v zadnjih 24 h' + (flt ? ' za Alpha kovance (odkljukaj »samo v filtru« za vse)' : '') + '.</div>';
     h += tbl("Pametni denar: zadnji signali (24 h)" + (flt ? " · samo Alpha" : ""), ["Čas", "Žeton", "Smer", "Denarnic", "Od signala", "Vrh", "Izstop.", "Stanje"], sig.map(function(x){
       var kup = /buy/i.test(x.d || "");
       return [hm(x.t), esc(x.s || String(x.a || "").slice(0, 8)) + (x.al ? ' <span class="stat">A</span>' : '') + ' <span class="tiny">' + esc(vr[x.ch] || "") + '</span>',
@@ -7088,6 +7096,7 @@ function arhRender(){
     var sp = ["5m", "1h", "4h", "24h"][i] || "1h", si = d.sm.si && d.sm.si[sp] || [];
     var al = {}; d.alpha.forEach(function(x){ al[x.a] = x; });
     if (flt) si = si.filter(function(x){ return al[x.a]; });
+    if (!si.length) h += '<div class="cap"><b>Pametni denar: pritok</b><br>Ni podatkov' + (flt ? ' za Alpha kovance (odkljukaj »samo v filtru« za vse)' : '') + '.</div>';
     h += tbl("Pametni denar: pritok (neto nakupi) · " + ({"5m": "5 min", "1h": "1 h", "4h": "4 h", "24h": "24 h"}[sp]), ["Žeton", "Neto nakupi", "Denarnic", "Cena", "Likv."], si.slice(0, n).map(function(x){
       return [esc(x.s || (al[x.a] && al[x.a].s) || String(x.a || "").slice(0, 8)) + (al[x.a] ? ' <span class="stat">A</span>' : '') + ' <span class="tiny">' + esc(vr[x.ch] || "") + '</span>',
         x.in == null ? "–" : '<span style="color:' + (x.in >= 0 ? 'var(--green,#38d39f)' : 'var(--red,#e5534b)') + '">' + esc(usd(x.in)) + '</span>', x.tr == null ? "–" : x.tr, x.pc == null ? "–" : cv(Math.abs(x.pc) <= 1 && x.pc !== 0 ? x.pc * 100 : x.pc), x.liq == null ? "–" : esc(usd(x.liq))];
