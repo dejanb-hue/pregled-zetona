@@ -379,7 +379,7 @@ body[data-t="cg"] [data-tab="cg"]{display:block}
   </div>
   <div data-tab="cg">
   <h2 style="margin-top:4px">Rasti in prometi · strežnik<span class="info" role="button" tabindex="0" data-info="sec_arh" aria-label="Razlaga">ⓘ</span></h2>
-  <div class="row" style="flex-wrap:wrap;align-items:center;gap:6px"><select id="arhper"><option value="0">15 min</option><option value="1" selected>1 h</option><option value="2">4 h</option><option value="3">24 h</option></select><select id="arhn"><option value="5">top 5</option><option value="10" selected>top 10</option><option value="20">top 20</option></select><select id="arhvr"><option value="vse">Spot + futures</option><option value="spot">Samo spot</option><option value="fut">Samo futures</option></select><label class="tiny" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="arhflt" checked>samo v filtru</label><button class="ghost small" id="arhref">Osveži</button></div>
+  <div class="row" style="flex-wrap:wrap;align-items:center;gap:6px"><select id="arhper"><option value="0">15 min</option><option value="1" selected>1 h</option><option value="2">4 h</option><option value="3">24 h</option></select><select id="arhn"><option value="5">top 5</option><option value="10" selected>top 10</option><option value="20">top 20</option></select><select id="arhvr"><option value="vse">Spot + futures</option><option value="spot">Samo spot</option><option value="fut">Samo futures</option></select><select id="arhsis"><option value="5m">pritok po 5 min</option><option value="1h" selected>pritok po 1 h</option><option value="4h">pritok po 4 h</option><option value="24h">pritok po 24 h</option></select><label class="tiny" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="arhflt" checked>samo v filtru</label><button class="ghost small" id="arhref">Osveži</button></div>
   <div class="cap" id="arhst" style="margin-top:6px"></div>
   <div id="arhout"></div>
   <h2>Skupni promet · vse borze (CoinGecko)<span class="info" role="button" tabindex="0" data-info="sec_cg" aria-label="Razlaga">ⓘ</span></h2>
@@ -415,7 +415,7 @@ var CHAINS = {
 };
 
 var $ = function(id){return document.getElementById(id);};
-var APP_VER = "v39 · 26. 12. 2026 · počiščena opozorila se ne vračajo, pametni denar: prazne tabele z obvestilom";
+var APP_VER = "v40 · 26. 12. 2026 · pametni denar: pritok po vseh obdobjih (5 min–24 h), več stolpcev, oznake A/★/F";
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 var rawFetch = window.fetch.bind(window);
 function fetchNow(url, opt){
@@ -6928,7 +6928,7 @@ if (window.ZB_OGLED) {
 var ARH = {d: null, t: 0, err: "", busy: false, tm: null, on: false};
 var ARHP = ["15 min", "1 h", "4 h", "24 h"];
 function arhSet(){ try { return JSON.parse(localStorage.getItem("arh_set") || "{}") || {}; } catch (e) { return {}; } }
-function arhSave(){ try { localStorage.setItem("arh_set", JSON.stringify({p: $("arhper").value, n: $("arhn").value, f: $("arhflt").checked, v: $("arhvr").value})); } catch (e) {} }
+function arhSave(){ try { localStorage.setItem("arh_set", JSON.stringify({p: $("arhper").value, n: $("arhn").value, f: $("arhflt").checked, v: $("arhvr").value, si: $("arhsis").value})); } catch (e) {} }
 function arhLoad(){
   if (ARH.busy || !window.ZB_OGLED) return;
   ARH.busy = true; arhStat();
@@ -7013,22 +7013,37 @@ function arhRender(){
         '<span style="color:' + (kup ? 'var(--green,#38d39f)' : 'var(--red,#e5534b)') + '">' + (kup ? "nakup" : "prodaja") + '</span>', x.n == null ? "–" : x.n,
         pc(x.px0, x.px), pc(x.px0, x.hi), x.ex == null ? "–" : Math.round(x.ex <= 1 ? x.ex * 100 : x.ex) + " %", esc(x.st || "")];
     }));
-    var sp = ["5m", "1h", "4h", "24h"][i] || "1h", si = d.sm.si && d.sm.si[sp] || [];
-    var al = {}; d.alpha.forEach(function(x){ al[x.a] = x; });
-    if (flt) si = si.filter(function(x){ return al[x.a]; });
-    if (!si.length) h += '<div class="cap"><b>Pametni denar: pritok</b><br>Ni podatkov' + (flt ? ' za Alpha kovance (odkljukaj »samo v filtru« za vse)' : '') + '.</div>';
-    h += tbl("Pametni denar: pritok (neto nakupi) · " + ({"5m": "5 min", "1h": "1 h", "4h": "4 h", "24h": "24 h"}[sp]), ["Žeton", "Neto nakupi", "Denarnic", "Cena", "Likv."], si.slice(0, n).map(function(x){
-      return [esc(x.s || (al[x.a] && al[x.a].s) || String(x.a || "").slice(0, 8)) + (al[x.a] ? ' <span class="stat">A</span>' : '') + ' <span class="tiny">' + esc(vr[x.ch] || "") + '</span>',
-        x.in == null ? "–" : '<span style="color:' + (x.in >= 0 ? 'var(--green,#38d39f)' : 'var(--red,#e5534b)') + '">' + esc(usd(x.in)) + '</span>', x.tr == null ? "–" : x.tr, x.pc == null ? "–" : cv(Math.abs(x.pc) <= 1 && x.pc !== 0 ? x.pc * 100 : x.pc), x.liq == null ? "–" : esc(usd(x.liq))];
-    }));
+    /* 26. 12. (v40): pritok združen po vseh obdobjih (5 min, 1 h, 4 h, 24 h), razvrščen po izbranem; več stolpcev; oznaka najinih kovancev */
+    var PS = ["5m", "1h", "4h", "24h"], sk = ($("arhsis") && $("arhsis").value) || "1h", al = {}, ff = {};
+    d.alpha.forEach(function(x){ al[x.a] = x; });
+    d.fut.forEach(function(x){ if (x.a) ff[x.a] = x; });
+    var U = {};
+    PS.forEach(function(p){ ((d.sm.si && d.sm.si[p]) || []).forEach(function(x){
+      var o = U[x.a] || (U[x.a] = {a: x.a, ch: x.ch, s: x.s, per: {}});
+      o.per[p] = x; if (!o.s && x.s) o.s = x.s;
+      if (p === "24h" || !o.last) o.last = x;
+    }); });
+    var rows = Object.keys(U).map(function(k){ return U[k]; }).filter(function(o){ return !flt || al[o.a]; });
+    var val = function(o){ var x = o.per[sk]; return x && x.in != null ? x.in : null; };
+    var withv = rows.filter(function(o){ return val(o) != null; }).sort(function(p, q){ return val(q) - val(p); });
+    var pos = withv.filter(function(o){ return val(o) > 0; }).slice(0, n * 2), neg = withv.filter(function(o){ return val(o) < 0; }).slice(-Math.max(5, n)).reverse();
+    var cin = function(x){ return x && x.in != null ? '<span style="color:' + (x.in >= 0 ? 'var(--green,#38d39f)' : 'var(--red,#e5534b)') + '">' + esc(usd(x.in)) + (x.tr ? ' <small>(' + x.tr + ')</small>' : '') + '</span>' : "–"; };
+    var pcf = function(v){ return v == null ? "–" : cv(Math.abs(v) <= 1 && v !== 0 ? v * 100 : v); };
+    var lab = function(o){ var a = al[o.a]; return esc(o.s || (a && a.s) || String(o.a || "").slice(0, 8)) + (a ? ' <span class="stat">A</span>' : '') + (a && a.filt ? ' <span class="stat" style="color:var(--green,#38d39f)">★</span>' : '') + (ff[o.a] || (a && a.f) ? ' <span class="stat">F</span>' : '') + ' <span class="tiny">' + esc(vr[o.ch] || "") + '</span>'; };
+    var row = function(o){ var L = o.last || {}; return [lab(o), cin(o.per["5m"]), cin(o.per["1h"]), cin(o.per["4h"]), cin(o.per["24h"]), pcf(L.pc), L.nb != null && L.ns != null ? L.nb + ' / ' + L.ns : "–", L.liq == null ? "–" : esc(usd(L.liq)), L.mc == null ? "–" : esc(usd(L.mc))]; };
+    var HD = ["Žeton", "5 min", "1 h", "4 h", "24 h", "Cena", "Nak. / prod.", "Likv.", "Kap."], skl = {"5m": "5 min", "1h": "1 h", "4h": "4 h", "24h": "24 h"}[sk];
+    if (!withv.length) h += '<div class="cap"><b>Pametni denar: pritok</b><br>Ni podatkov za obdobje ' + skl + (flt ? ' za Alpha kovance (odkljukaj »samo v filtru« za vse)' : '') + '.</div>';
+    h += tbl("Pametni denar: največ neto nakupov (razvrščeno po " + skl + ")", HD, pos.map(row));
+    h += tbl("Pametni denar: največ neto prodaj (razvrščeno po " + skl + ")", HD, neg.map(row));
+    h += '<div class="cap">Neto nakupi sledenih pametnih denarnic v $ (v oklepaju število denarnic) za vsako obdobje; »–« = kovanca ni bilo na Binance seznamu za to obdobje. Cena, nakupi/prodaje (transakcije), likvidnost in kapitalizacija iz zadnjega seznama (24 h, sicer krajšega). A = Alpha, ★ = v filtru aplikacije, F = ima futures. Binance seznam zajema vse žetone na verigi (veliko svežih meme žetonov z majhnimi zneski).</div>';
   }
   box.innerHTML = h || '<div class="cap">Za izbrano obdobje še ni dovolj podatkov.</div>';
 }
 (function(){
   if (!$("arhper")) return;
   var s = arhSet();
-  if (s.p != null) $("arhper").value = s.p; if (s.n) $("arhn").value = s.n; if (s.f != null) $("arhflt").checked = !!s.f; if (s.v) $("arhvr").value = s.v;
-  ["arhper", "arhn", "arhflt", "arhvr"].forEach(function(id){ $(id).addEventListener("change", function(){ arhSave(); arhRender(); }); });
+  if (s.p != null) $("arhper").value = s.p; if (s.n) $("arhn").value = s.n; if (s.f != null) $("arhflt").checked = !!s.f; if (s.v) $("arhvr").value = s.v; if (s.si) $("arhsis").value = s.si;
+  ["arhper", "arhn", "arhflt", "arhvr", "arhsis"].forEach(function(id){ $(id).addEventListener("change", function(){ arhSave(); arhRender(); }); });
   $("arhref").addEventListener("click", function(){ ARH.t = 0; arhLoad(); });
   document.addEventListener("visibilitychange", function(){ if (ARH.on && document.visibilityState === "visible") arhTick(); });
   if (document.body.getAttribute("data-t") === "cg") arhShow();
