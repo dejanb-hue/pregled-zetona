@@ -411,11 +411,12 @@ var CHAINS = {
   base:      {name:"Base",      id:8453,  gt:"base",        scan:"https://basescan.org"},
   arbitrum:  {name:"Arbitrum",  id:42161, gt:"arbitrum",    scan:"https://arbiscan.io"},
   polygon:   {name:"Polygon",   id:137,   gt:"polygon_pos", scan:"https://polygonscan.com"},
-  solana:    {name:"Solana",    id:null,  gt:"solana",      scan:"https://solscan.io"}
+  solana:    {name:"Solana",    id:null,  gt:"solana",      scan:"https://solscan.io"},
+  sui:       {name:"Sui",       id:null,  gt:"sui-network", scan:"https://suivision.xyz"} /* 30. 12. */
 };
 
 var $ = function(id){return document.getElementById(id);};
-var APP_VER = "v42 · 30. 12. 2026 · ogled: Žeton osvežuje promet in dnevnik kovanca · EMA preskok vsem · brez G";
+var APP_VER = "v43 · 30. 12. 2026 · veriga Sui · opozorilo futures skok prometa (arhivar) · Žeton osvežuje promet · EMA preskok · brez G";
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 var rawFetch = window.fetch.bind(window);
 function fetchNow(url, opt){
@@ -928,8 +929,8 @@ function linkSet(addr, chainKey, pair){
   l.push(["DEXScreener", "https://dexscreener.com/" + encodeURIComponent(chainKey) + "/" + encodeURIComponent(pair.pairAddress)]);
   if (c) {
     l.push(["GeckoTerminal", "https://www.geckoterminal.com/" + c.gt + "/pools/" + encodeURIComponent(pair.pairAddress)]);
-    l.push(["Imetniki (explorer)", c.scan + "/token/" + encodeURIComponent(addr) + (chainKey === "solana" ? "#holders" : "#balances")]);
-    l.push(["Explorer", c.scan + "/token/" + encodeURIComponent(addr)]);
+    l.push(["Imetniki (explorer)", suiTok(chainKey, c, addr, chainKey === "solana" ? "#holders" : "#balances")]);
+    l.push(["Explorer", suiTok(chainKey, c, addr)]);
     if (c.id) l.push(["GoPlus poročilo", "https://gopluslabs.io/token-security/" + c.id + "/" + encodeURIComponent(addr)]);
     if (chainKey === "solana") l.push(["RugCheck", "https://rugcheck.xyz/tokens/" + encodeURIComponent(addr)]);
   }
@@ -1610,6 +1611,9 @@ $("save").addEventListener("click", function(){
 var ALPHA_LIST_URL = "https://www.binance.com/bapi/defi/v1/public/wallet-direct/buw/wallet/cex/alpha/all/token/list";
 var ALPHA_KL_URL = "https://www.binance.com/bapi/defi/v1/public/alpha-trade/klines";
 var DX_CHAIN = {"56":"bsc","1":"ethereum","8453":"base","42161":"arbitrum","137":"polygon","CT_501":"solana","10":"optimism","43114":"avalanche"};
+/* 30. 12.: Sui – Binance chainId za Sui ni znan, zato prepoznava po naslovu (tip Move: 0x…::modul::IME) */
+function dxc(t){ if (!t) return null; var c = DX_CHAIN[String(t.chainId)]; if (c) return c; return String(t.contractAddress || "").indexOf("::") > 0 ? "sui" : null; }
+function suiTok(chainKey, c, addr, tail){ return chainKey === "sui" ? "https://suivision.xyz/coin/" + encodeURIComponent(addr) : c.scan + "/token/" + encodeURIComponent(addr) + (tail || ""); }
 var gBusyAt = 0, fBusyAt = 0, lastAlphaAt = 0, lastFutAt = 0, wd = null;
 var alphaTokens = null, alphaAt = 0, gRows = [], gTab = "15m", gBusy = false, k15Busy = false, gTimer = null;
 var alerted = {}, alertLog = [], audioCtx = null, wakeLock = null, k15Fail = false;
@@ -1670,7 +1674,7 @@ async function getAlphaTokens(){
   var d = j && j.data;
   if (!Array.isArray(d) || !d.length) throw new Error("Seznam Alpha žetonov je prazen.");
   alphaTokens = d.filter(function(t){
-    return t && t.contractAddress && DX_CHAIN[String(t.chainId)] && t.offline !== true;
+    return t && t.contractAddress && dxc(t) && t.offline !== true;
   });
   alphaAt = Date.now();
   return alphaTokens;
@@ -1684,7 +1688,7 @@ async function scanAlpha(){
     var toks = await getAlphaTokens();
     var groups = {}; var t00 = Date.now(); H.dexFail = 0; H.noData = []; H.w3only = [];
     toks.forEach(function(t){
-      var c = DX_CHAIN[String(t.chainId)];
+      var c = dxc(t);
       (groups[c] = groups[c] || []).push(t);
     });
     var jobs = [];
@@ -3411,8 +3415,8 @@ function deepLinks(addr, chainKey, list){
   });
   if (c) {
     if (chainKey === "solana") l.push(["Prenosi (Solscan)", c.scan + "/token/" + encodeURIComponent(addr) + "#transfers"]);
-    else l.push(["Prenosi žetona s časi", c.scan + "/token/generic-tokentxns2?contractAddress=" + encodeURIComponent(addr)]);
-    l.push(["Imetniki", c.scan + "/token/" + encodeURIComponent(addr) + (chainKey === "solana" ? "#holders" : "#balances")]);
+    else if (chainKey !== "sui") l.push(["Prenosi žetona s časi", c.scan + "/token/generic-tokentxns2?contractAddress=" + encodeURIComponent(addr)]);
+    l.push(["Imetniki", suiTok(chainKey, c, addr, chainKey === "solana" ? "#holders" : "#balances")]);
     var bm = {bsc: "bsc", ethereum: "eth", base: "base", solana: "solana", arbitrum: "arbitrum", polygon: "polygon"}[chainKey];
     if (bm) l.push(["Bubblemaps (nepreverjeno)", "https://app.bubblemaps.io/" + bm + "/token/" + encodeURIComponent(addr)]);
   }
@@ -3543,7 +3547,7 @@ $("cpcoin").addEventListener("click", async function(){
   copyText(t, "Kopirano: podatki žetona + futures");
 });
 /* p24: test skupnega prometa (vse borze) prek CoinGecko, brez ključa */
-var CGPL = {bsc:"binance-smart-chain", ethereum:"ethereum", base:"base", arbitrum:"arbitrum-one", polygon:"polygon-pos", solana:"solana"};
+var CGPL = {bsc:"binance-smart-chain", ethereum:"ethereum", base:"base", arbitrum:"arbitrum-one", polygon:"polygon-pos", solana:"solana", sui:"sui"};
 async function cgGet(path){
   var t0 = Date.now(), r;
   try { r = await fetchNow("https://api.coingecko.com/api/v3" + path); }
@@ -3559,7 +3563,7 @@ async function cgTest(){
   var id = "", how = "", log = [];
   try {
     if (addr && CGPL[ch]) {
-      try { var c = await cgGet("/coins/" + CGPL[ch] + "/contract/" + encodeURIComponent(ch === "solana" ? addr : addr.toLowerCase()) + "?localization=false&tickers=false&community_data=false&developer_data=false"); id = c.id; how = "po naslovu"; log.push("naslov: " + c.__ms + " ms"); }
+      try { var c = await cgGet("/coins/" + CGPL[ch] + "/contract/" + encodeURIComponent(ch === "solana" || ch === "sui" ? addr : addr.toLowerCase()) + "?localization=false&tickers=false&community_data=false&developer_data=false"); id = c.id; how = "po naslovu"; log.push("naslov: " + c.__ms + " ms"); }
       catch (e) { log.push("naslov: " + e.message); }
     }
     if (!id && sym) {
@@ -3611,7 +3615,7 @@ function cgKey(o){ return o.addr ? String(o.addr).toLowerCase() : String(o.label
 function cgChainOf(addr){
   if (!addr || !alphaTokens) return "";
   var a = String(addr).toLowerCase(), t = alphaTokens.filter(function(x){ return String(x.contractAddress).toLowerCase() === a; })[0];
-  return t ? (DX_CHAIN[String(t.chainId)] || "") : "";
+  return t ? (dxc(t) || "") : "";
 }
 function cgObs(w){
   if (!w || w.st !== "watch") return;
@@ -3638,9 +3642,9 @@ async function cgResolve(o){
   var c = CG.ids[o.key];
   if (c && (c.id || Date.now() - c.t < 6 * 3600000)) return c;
   var id = "", how = "";
-  var pl = {bsc:"binance-smart-chain", ethereum:"ethereum", base:"base", arbitrum:"arbitrum-one", polygon:"polygon-pos", solana:"solana"}[cgChainOf(o.addr)];
+  var pl = {bsc:"binance-smart-chain", ethereum:"ethereum", base:"base", arbitrum:"arbitrum-one", polygon:"polygon-pos", solana:"solana", sui:"sui"}[cgChainOf(o.addr)];
   if (o.addr && pl) {
-    try { var j = await cgCall("/coins/" + pl + "/contract/" + encodeURIComponent(pl === "solana" ? o.addr : String(o.addr).toLowerCase()) + "?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false"); id = j.id || ""; how = "naslov"; }
+    try { var j = await cgCall("/coins/" + pl + "/contract/" + encodeURIComponent(pl === "solana" || pl === "sui" ? o.addr : String(o.addr).toLowerCase()) + "?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false"); id = j.id || ""; how = "naslov"; }
     catch (e) { if (/429|CORS|časovna/.test(e.message)) throw e; }
   }
   if (!id) {
@@ -4858,7 +4862,7 @@ function ocChainOf(addr, chain){
   var a = String(addr || "").toLowerCase();
   var r = (typeof gRows !== "undefined" ? gRows : []).filter(function(x){ return String(x.addr).toLowerCase() === a; })[0];
   if (r && OC_CHAIN[r.chain]) return r.chain;
-  return a ? (/^0x/.test(a) ? null : "solana") : null;
+  return a ? (/^0x/.test(a) || a.indexOf("::") > 0 ? null : "solana") : null;
 }
 function ocKey(sym, a){ return (sym || "?") + "@" + String(a || "").toLowerCase().slice(0, 10); }
 function ocSnap(d){
@@ -4933,16 +4937,16 @@ async function ocTick(){
     (gRows || []).slice().sort(function(x, y){ return (y.v1 || 0) - (x.v1 || 0); }).slice(0, 15).forEach(function(r){ add(r.sym, r.addr, r.chain, 1); });
     Object.keys(OCQ).forEach(function(a){ var q = OCQ[a]; add(q.sym, q.addr, q.chain, 2); });
     var tk = ocAlphaRank();
-    tk.slice(0, OC_TOP).forEach(function(t){ add(t.symbol, t.contractAddress, DX_CHAIN[String(t.chainId)], 2); });
+    tk.slice(0, OC_TOP).forEach(function(t){ add(t.symbol, t.contractAddress, dxc(t), 2); });
     Object.keys(OCH).forEach(function(a){ var q = OCH[a]; if (now - q.t > 1800000) { delete OCH[a]; return; } add(q.sym, q.addr, q.chain, 2); });
     if (lastAddr) add(($("out") && $("out").dataset.sym) || "", lastAddr, null, 6);
     var list = Object.keys(m).map(function(k){ return m[k]; }).sort(function(x, y){ return y.pr - x.pr; }).slice(0, OC_MAIN);
     var inL = {}; list.forEach(function(x){ inL[String(x.addr).toLowerCase()] = 1; });
-    var rot = tk.slice(OC_TOP).filter(function(t){ return !inL[String(t.contractAddress).toLowerCase()] && ocChainOf(t.contractAddress, DX_CHAIN[String(t.chainId)]) && (pf(t.liquidity) || 0) >= (settings.minLiq || 0); });
+    var rot = tk.slice(OC_TOP).filter(function(t){ return !inL[String(t.contractAddress).toLowerCase()] && ocChainOf(t.contractAddress, dxc(t)) && (pf(t.liquidity) || 0) >= (settings.minLiq || 0); });
     OCR.n = rot.length;
     if (rot.length) {
       var st0 = OCR.i % rot.length, nr = Math.min(OC_ROT, rot.length);
-      for (var ri = 0; ri < nr; ri++) { var tr = rot[(st0 + ri) % rot.length]; list.push({sym: tr.symbol, addr: tr.contractAddress, chain: DX_CHAIN[String(tr.chainId)], pr: 0, rot: 1}); }
+      for (var ri = 0; ri < nr; ri++) { var tr = rot[(st0 + ri) % rot.length]; list.push({sym: tr.symbol, addr: tr.contractAddress, chain: dxc(tr), pr: 0, rot: 1}); }
       OCR.i = st0 + nr; if (OCR.i >= rot.length) { OCR.i = 0; OCR.cyc++; OCR.cycAt = now; }
     }
     OCI.n = list.length;
@@ -4968,7 +4972,7 @@ var OC_TOP = 40, OC_MAIN = 60, OC_ROT = 20, OC_HOT1 = 250000, OC_HOT5 = 40000, O
 function ocAlphaRank(){ return (alphaTokens || []).slice().sort(function(x, y){ return (pf(y.volume24h) || 0) - (pf(x.volume24h) || 0); }); }
 /* vrstica za kovanec, ki ga DEXScreener ne vrne: iz Web3 posnetka (do 10 min) */
 function ocW3Row(t, o){
-  var a = String(t.contractAddress || "").toLowerCase(), c = OC[a], ch = DX_CHAIN[String(t.chainId)];
+  var a = String(t.contractAddress || "").toLowerCase(), c = OC[a], ch = dxc(t);
   if (!c || Date.now() - c.t > 600000 || !(c.px > 0) || !ch) return null;
   var v1 = c.v1 || 0, jv = jumpCalc(o, v1), b24 = pf(t.percentChange24h);
   return {sym: t.symbol, addr: t.contractAddress, chain: ch, alphaId: t.alphaId, m5: c.p5, h1: c.p1, h6: o ? o.h6 : null, h24: b24,
@@ -6055,11 +6059,35 @@ function padRender(){
 setTimeout(function(){ try { padRender(); } catch (e) {} }, 3000);
 /* ---------- 17. 12. (v32): za način ogleda na strežniku – opozorila (pop-up) in razdelki Dnevnika ---------- */
 window.zbAlerts = function(){ return alertLog.slice(0, 10); };
+/* 30. 12.: futures skoki prometa z arhivarja (samo način ogleda; /arh/api/skoki vsaki 2 min) – pop-up za skok s ceno navzgor */
+var SKA = {list: [], t: 0, err: "", n: 0};
+function skAlert(x){
+  var m = function(v){ return v == null ? "?" : usd(v); }, p = function(v){ return v == null ? "?" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1).replace(".", ",") + " %"; };
+  return {sym: (x.l || String(x.s || "").replace(/USDT$/, "")) + " 🚀", addr: x.a && x.filt ? x.a : null, rest: "futures promet 1 h " + m(x.v) + " (" + String(x.x).replace(".", ",") + "× povprečja) · cena 1 h " + p(x.c) + " · OI " + p(x.o) + (x.filt ? "" : " · zunaj filtra"), time: new Date(x.t).toLocaleTimeString("sl-SI"), sk: 1};
+}
+async function skTick(){
+  if (!window.ZB_OGLED) return;
+  try {
+    var j = await zbsJson("/arh/api/skoki");
+    var vid = {}; try { (JSON.parse(localStorage.getItem("zb_skvid") || "[]") || []).forEach(function(k){ vid[k] = 1; }); } catch (e) {}
+    var prvic = !localStorage.getItem("zb_skvid");
+    var gor = (j.sk || []).filter(function(x){ return x.d === "gor" && Date.now() - x.t < 2 * 3600000; });
+    var nova = gor.filter(function(x){ return !vid[x.s + "|" + x.t]; });
+    gor.forEach(function(x){ vid[x.s + "|" + x.t] = 1; });
+    try { localStorage.setItem("zb_skvid", JSON.stringify(Object.keys(vid).slice(-200))); } catch (e) {}
+    SKA.list = gor.map(skAlert); SKA.t = Date.now(); SKA.err = "";
+    if (ARH && ARH.d && Array.isArray(j.sk)) ARH.d.sk = j.sk;
+    if (nova.length && !prvic) { SKA.n += nova.length; window.zbAlertShow(null, nova.map(skAlert)); }
+    else window.zbAlertShow(null, []);
+  } catch (e) { SKA.err = String(e && e.message || e); }
+}
+var ZBA_SRV = [];
 window.zbAlertShow = function(vsa, nw){
   /* vsa = zadnja opozorila strežnika (prikaz), nw = nova (zvok, vibracija, obvestilo) */
   var sk = {}; try { (JSON.parse(localStorage.getItem("zb_alskip") || "[]") || []).forEach(function(k){ sk[k] = 1; }); } catch (eSk) {}
   var ok = function(a){ return a && !sk[(a.sym || "") + "|" + (a.rest || "") + "|" + (a.time || "")]; };
-  if (Array.isArray(vsa)) { alertLog = vsa.filter(ok).slice(0, 10); try { renderAlerts(); } catch (e) {} }
+  if (Array.isArray(vsa)) ZBA_SRV = vsa;
+  alertLog = (SKA.list || []).filter(ok).concat((ZBA_SRV || []).filter(ok)).slice(0, 10); try { renderAlerts(); } catch (e) {}
   nw = Array.isArray(nw) ? nw.filter(ok) : nw;
   if (!nw || !nw.length) return;
   try { beep(); } catch (e) {}
@@ -6960,6 +6988,7 @@ function zbsKrog(){
   if (document.visibilityState === "visible") {
     zbsSync();
     zbsZeton();
+    if (Date.now() - SKA.t > 110000) skTick();
     if (Date.now() - ZBD.t > 300000) {
       ZBD.t = Date.now();
       zbsDnevnik().then(function(n){ if (n && document.body.getAttribute("data-t") === "chk") { try { renderLogCoin(runCounter); } catch (e) {} } }).catch(function(e){ ZBD.err = String(e && e.message || e); });
@@ -7051,6 +7080,17 @@ function arhRender(){
     h += tbl("Futures: cena ↑ in OI ↑ · " + P, FH, top(F, function(x){ return g(x.c) + g(x.o); }, true, function(x){ return g(x.c) > 0 && g(x.o) > 0; }).map(frw));
     h += tbl("Futures: taker nakupi (delež prometa) · " + P, FH, top(F, function(x){ return g(x.b); }, true, function(x){ return (g(x.v) || 0) >= 50000; }).map(frw));
     h += tbl("Futures: funding (najbolj od nič)", ["Kovanec", "Funding", "Cena " + P, "OI " + P, "L/S top"], top(F, function(x){ return x.fund == null ? null : Math.abs(x.fund); }, true).map(function(x){ return [esc(x.l || x.s), esc(fr3(x.fund)) + " %", cv(g(x.c)), cv(g(x.o)), x.lsp == null ? "–" : esc(fr(x.lsp))]; }));
+  }
+  /* 30. 12.: futures skoki prometa (arhivar: urni promet ≥ 3× povprečje 24 h in ≥ 3 M $) */
+  if (vr !== "spot" && Array.isArray(d.sk)) {
+    var skl = d.sk.filter(function(x){ return !flt || x.filt; }).slice(0, n * 2);
+    var hm2 = function(ms){ return new Date(ms).toLocaleString("sl-SI", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}); };
+    var fm2 = {}; d.fut.forEach(function(x){ fm2[x.s] = x; });
+    if (!skl.length) h += '<div class="cap"><b>Futures skoki prometa (24 h)</b><br>Ni skokov v zadnjih 24 h' + (flt ? ' za kovance v filtru' : '') + '.</div>';
+    else h += tbl("Futures skoki prometa (24 h) · promet 1 h ≥ 3× povprečja in ≥ 3 M $", ["Čas", "Kovanec", "Promet 1 h", "x", "Cena 1 h", "OI 1 h", "Od skoka"], skl.map(function(x){
+      var f = fm2[x.s], od = f && f.px > 0 && x.px > 0 ? cv((f.px / x.px - 1) * 100) : "–";
+      return [esc(hm2(x.t)), esc(x.l || x.s) + (x.d === "gor" ? " ↑" : " ↓") + (x.filt ? ' <span class="stat">★</span>' : ''), esc(usd(x.v)), xx(x.x), cv(x.c), cv(x.o), od];
+    }));
   }
   if (vr === "vse") {
     var fm = {}; d.fut.forEach(function(x){ fm[x.s] = x; });
