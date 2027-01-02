@@ -172,6 +172,7 @@ details.card[open]>summary::before{content:"▾ "}
 .cgt td,.cgt th{white-space:nowrap;font-size:12px}
 select{background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;min-height:36px}
 body[data-t="cg"] [data-tab="cg"]{display:block}
+body[data-t="pb"] [data-tab="pb"]{display:block}
 </style>
 </head>
 <body>
@@ -396,9 +397,31 @@ body[data-t="cg"] [data-tab="cg"]{display:block}
   <div class="row" style="margin-top:8px"><button class="small" id="anapaste">Prilepi</button><button class="small" id="anafile">Iz datoteke</button><input type="file" id="anafilein" accept=".txt,text/plain" hidden><button class="small" id="anago">Analiziraj</button><button class="ghost small" id="anaclr">Počisti</button></div>
   <div id="anabox"></div>
   </div>
+  <div data-tab="pb">
+  <h2 style="margin-top:4px">Pravi bot · Agentic Wallet<span class="info" role="button" tabindex="0" data-info="sec_pb" aria-label="Razlaga">ⓘ</span></h2>
+  <p class="note">Pravi denar na verigi BSC (Binance Agentic Wallet, program pravibot na strežniku). Samodejno sledi izbranim pozicijam papirnega bota; ročni nakupi imajo svoj stop in trail. Ukazi delujejo samo v aplikaciji na strežniku (/app).</p>
+  <div class="card" id="pbstat" style="padding:10px 14px">Nalagam …</div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="ghost small" id="pbref">Osveži</button><button class="small" id="pbstop">Ustavi nakupe</button><button class="small" id="pbgo">Nadaljuj nakupe</button><button class="small" id="pbsellall" style="background:var(--red)">Prodaj vse</button></div>
+  <div class="cap" id="pbmsg" style="margin-top:6px"></div>
+  <h2>Odprte pozicije</h2><div class="card" id="pbopen" style="overflow-x:auto;padding:4px 10px"></div>
+  <h2>Ročni nakup</h2>
+  <div class="card" style="padding:10px 14px">
+    <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><input type="text" id="pbkov" placeholder="kovanec (npr. SKYAI) ali naslov 0x…" style="flex:1;min-width:170px"><input type="text" id="pbzn" inputmode="decimal" style="max-width:70px"><span class="cap">USDC</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><input type="text" id="pbrs" inputmode="decimal" style="max-width:56px"><span class="cap">% stop</span><input type="text" id="pbra" inputmode="decimal" style="max-width:56px"><span class="cap">% trail od</span><input type="text" id="pbrt" inputmode="decimal" style="max-width:56px"><span class="cap">% od vrha</span></div>
+    <div class="row" style="margin-top:8px"><button class="small" id="pbbuy">Kupi</button></div>
+    <p class="note" style="margin-top:6px">Stop in trail računa pravi bot iz prave ponudbe za prodajo vsakih ~30 s: začetni stop −X % od vložka; ko vrednost doseže +Y %, se vklopi trail Z % pod najvišjo vrednostjo (nikoli pod vložkom). Samo BSC žetoni s seznama Alpha. Ročno pozicijo lahko kadarkoli prodaš z gumbom.</p>
+  </div>
+  <details class="card" id="pbsetbox" style="margin-top:12px;padding:8px 10px"><summary style="cursor:pointer;font-weight:600">Nastavitve pravega bota</summary>
+    <div id="pbset" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><button class="small" id="pbsave">Shrani nastavitve</button><button class="ghost small" id="pbreset">Prekliči spremembe</button></div>
+  </details>
+  <h2>Po dnevih</h2><div class="card" id="pbdays" style="overflow-x:auto;padding:4px 10px"></div>
+  <h2>Zaprte pozicije</h2><div class="card" id="pbclosed" style="overflow-x:auto;padding:4px 10px"></div>
+  <h2>Dnevnik pravega bota</h2><div class="card" id="pblog" style="overflow-x:auto;padding:4px 10px;max-height:420px;overflow-y:auto"></div>
+  </div>
   <p class="tiny">Samo informativno, ni finančno svetovanje. Prikazani pragovi so splošna pravila, ne jamstvo. Podatki so lahko zamaknjeni ali nepopolni, zato vedno preveri tudi sam.</p>
 </main>
-<nav id="tabbar"><button data-t="set">Nastavitve</button><button data-t="spot">Spot/Futures</button><button data-t="sig">Signali</button><button data-t="log">Dnevnik</button><button data-t="chk">Žeton</button><button data-t="bot">Bot</button><button data-t="gr">Grafi</button><button data-t="cg">Promet</button><button data-t="ana">Analiza</button></nav>
+<nav id="tabbar"><button data-t="set">Nastavitve</button><button data-t="spot">Spot/Futures</button><button data-t="sig">Signali</button><button data-t="log">Dnevnik</button><button data-t="chk">Žeton</button><button data-t="bot">Bot</button><button data-t="pb">Pravi</button><button data-t="gr">Grafi</button><button data-t="cg">Promet</button><button data-t="ana">Analiza</button></nav>
 
 <div id="infosheet" hidden><div class="isheet" role="dialog" aria-modal="true"><div class="ih"><b id="ititle"></b><button class="ghost small" id="iclose">Zapri</button></div><div id="itext"></div></div></div>
 <script>
@@ -418,7 +441,7 @@ var CHAINS = {
 var $ = function(id){return document.getElementById(id);};
 var ARCH_DAYS = 2, archDb = null, archBusy = false, ARCH = {n: null, moved: 0, at: 0, err: ""};
 /* ---------- shramba: podatki v pomnilniku, zapis na disk z zamikom (različica za šibkejše naprave) ---------- */
-var APP_VER = "v43 · 30. 12. 2026 · veriga Sui · opozorilo futures skok prometa (arhivar) · Žeton osvežuje promet · EMA preskok · brez G";
+var APP_VER = "v44 · 2. 1. 2027 · zavihek Pravi bot (pravibot na strežniku: stanje, ukazi, ročni nakup, nastavitve) · veriga Sui · futures skok · EMA preskok · brez G";
 var LSC = {}, LSD = {}, LSQ = {}, LSZ = {}, lsTimer = null, LS_DELAY = 15000;
 var LSS = {n: 0, last: 0, max: 0, at: 0, err: 0, quota: 0};
 function lsGet(key, def){
@@ -543,6 +566,7 @@ var INFO = {
   sec_top6: ["Top kovanci 6 h", "Do 5 futures kovancev z najvišjo rastjo volumna v zadnjih 6 h (iz dnevnika) in do 3 Alpha kovanci brez futures (po rasti cene v 1 h). Vsak ima tabelo po 30 min kot v Pregledu žetona. Oranžna številka = ekstrem (promet nad 2x mediane, cena nad 3 %, OI nad pragom, taker nad 1,5 ali pod 0,67). Dog. = kratice signalov in opozoril. " + ABBR],
   sec_dflow: ["Promet po vrsti trgovcev · zbirka", "Kovanci, za katere si v zavihku Žeton zbiral trgovanja (največ 4, zadnjih 24 h). Deleži normalnih trgovcev, kitov in botov so del prometa v izbranem oknu. Neto = nakupi minus prodaje brez botov. Razvrstitev je ocena po pravilih, lovci na Alpha točke so pogosto videti kot boti. Tapni kovanec za podrobnosti po urah."],
   sec_health: ["Zdravje podatkov", "Kontrolni seznam virov (Alpha/DEXScreener, futures, GeckoTerminal) in kovancev z luknjami. Težave se beležijo z začetkom in trajanjem, stran jih skuša sama rešiti (do 2 poskusa, drug vir). Pop. = število poskusov popravka. Brez 5 min ali 1 h pri kovancu brez trgovanj ni težava. Vrstica Odzivnost strani pove, ali je stran zmrznila ali ni tekla."],
+  sec_pb: ["Pravi bot", "Program pravibot na strežniku trguje s pravim denarjem prek Binance Agentic Wallet (veriga BSC, USDC). Samodejno: ko papirni bot odpre pozicijo izbrane variante in so izpolnjeni filtri (sprožilec, vstopi kovanca v 6 h, cena nad 1. vstopom, likvidnost, odmik cene), kupi znesek na pozicijo in nato ponovi izstope papirnega bota (delne prodaje in zaprtje). Pred nakupom vzame pravo ponudbo; posel se izvede v ~1 s. Stroški, izmerjeni 2. 1.: ~0,4 % na krog + ~0,02 $ plina na posel. Ročni nakup: kovanec s seznama Alpha (BSC) ali naslov; pravi bot sam spremlja vrednost (prava ponudba za prodajo vsakih ~30 s) z začetnim stopom in trailom. Ustavi nakupe = datoteka STOP (odprte pozicije se še zapirajo); Prodaj vse = proda vse in ustavi nakupe. Način suho = samo prave ponudbe, brez nakupov. Dnevna meja izgube ustavi nove nakupe do polnoči. Obvestila ntfy ob vsakem nakupu, zaprtju in napaki. Deluje samo v aplikaciji na strežniku (/app, pot /pb). Ni finančno svetovanje."],
   sec_arh: ["Rasti in prometi (strežnik)", "Podatke zbira program arhivar na strežniku za vse Alpha kovance s prometom 24 h ≥ 1 M $ in likvidnostjo ≥ 50 K $ ter njihove futures (1-min svečke, OI, L/S, taker, funding, Web3). Obdobje: sprememba cene in promet v zadnjih 15 min / 1 h / 4 h / 24 h. x = promet obdobja proti povprečju enako dolgih obdobij pred tem (do 24-krat dlje nazaj). Spot cena in promet iz Binance Web3 (polni DEX promet), sicer iz Alpha svečk; F = kovanec ima futures. Nakupi 1 h = delež nakupov v Web3 prometu zadnje ure. Taker nak. = delež agresivnih nakupov v futures prometu. Samo v filtru = filter aplikacije (Alpha promet 24 h ≥ 2 M $ in likvidnost ≥ 100 K $; futures: pripadajoči Alpha kovanec v filtru ali futures promet 24 h ≥ 50 M $). Rast/padec spot upoštevata samo kovance s prometom obdobja ≥ 10 K $. Osveži se vsako minuto, dokler je zavihek odprt. Deluje samo prek strežnika (Tailscale), ne na GitHub strani. Samo informativno.\nPametni denar (Binance Web3 smart money, od 26. 12.): SM+n pri kovancu = v zadnjih 24 h signal nakupa pametnih denarnic (n = število denarnic), SM−n = samo prodaje. Tabela signalov: smer, število denarnic, sprememba cene od signala do zdaj, najvišja cena od signala, delež denarnic, ki so že izstopile (Izstop.; enota po Binance, ni preverjeno), stanje. Pritok: kovanci z največ neto nakupi sledenih pametnih denarnic v izbranem obdobju (BSC, Solana, Base); A = Alpha kovanec. »Samo v filtru« pri pametnem denarju pomeni samo Alpha kovance."],
   sec_ana: ["Analiza podatkov", "Prilepi besedilo iz gumba »Kopiraj: ostali podatki«. Izračun poteka lokalno: najboljši in najslabši spot, futures stanja, signali in opozorila po skupinah (povprečje in delež pozitivnih izidov), zgodovina posnetkov in dnevni povzetki. Majhen vzorec ni dokaz."],
   sec_botdet: ["Podrobnosti pozicij", "Vstop: kateri pogoji so sprožili pozicijo (taker skok, potrditev z volumnom ali OI, trend), stanje trga (cena po oknih, stanje iz cene in OI, taker, L/S, funding), spot podatki in opozorila v zadnjih 30 min, stroški in zdrs.\nSpremljanje: trail se začne, stop se dvigne, prag velike rasti z delno prodajo.\nIzstop: razlog (začetni stop, trail stop, cilj, čas), svečka izstopa (OHLC, promet proti prejšnjim 5 min, delež agresivnih nakupov), vrh, padec od vrha, bruto in neto rezultat. Stari zapisi brez podrobnosti kažejo samo kontekst ob vstopu. Isti podatki so v gumbu Kopiraj zapise in v Kopiraj: ostali podatki."],
@@ -6847,11 +6871,12 @@ function showTab(t){
   if (t === "cg" && typeof cgRender === "function") { try { cgRender(); } catch (e) {} }
   if (t === "cg" && typeof arhShow === "function") { try { arhShow(); } catch (e) {} }
   if (t === "gr" && typeof renderGr === "function") { try { renderGr(); } catch (e) {} }
+  if (t === "pb" && typeof pbShow === "function") { try { pbShow(); } catch (e) {} }
   window.scrollTo(0, 0);
 }
 $("tabbar").addEventListener("click", function(e){ var b = e.target.closest("button"); if (b) showTab(b.getAttribute("data-t")); });
 var st0 = "spot"; try { st0 = localStorage.getItem("ct_tab") || "spot"; } catch (e) {}
-if (!/^(set|spot|sig|chk|ana|log|bot|gr|cg)$/.test(st0)) st0 = "spot";
+if (!/^(set|spot|sig|chk|ana|log|bot|gr|cg|pb)$/.test(st0)) st0 = "spot";
 showTab(st0);
 function pnum(s){
   s = String(s == null ? "" : s).trim();
@@ -7090,6 +7115,128 @@ if (window.ZB_OGLED) {
     else if (document.visibilityState === "visible") zbsKrog();
   });
 }
+/* ---------- 2. 1. 2027 (v44): zavihek Pravi bot – program pravibot na strežniku (/pb/api/stanje, /pb/api/ukaz prek tailscale serve) ---------- */
+var PB = {d: null, t: 0, err: "", tm: null, formOk: false, busy: false};
+var PB_SET = [
+  ["nacin", "Način", "sel", "izklop|suho|zivo", "izklop = nič ne dela · suho = samo prave ponudbe, brez nakupov · zivo = pravi posli"],
+  ["variante", "Variante (vrstni red = prednost)", "var", "", "katerim variantam papirnega bota sledi; ob hkratnem vstopu v isti kovanec vzame prvo v seznamu"],
+  ["sprozilec", "Sprožilec vsebuje", "txt", "", "npr. futures cena; prazno = vsi sprožilci"],
+  ["maxK6", "Največ prejšnjih vstopov kovanca v 6 h", "num", "", "−1 = brez omejitve"],
+  ["maxRel", "Cena največ % nad 1. vstopom v 24 h", "num", "", "−1 = brez omejitve"],
+  ["znesek", "Znesek na pozicijo (USDC)", "num"],
+  ["maxOdprtih", "Največ odprtih (samodejnih)", "num"],
+  ["dnevnaIzguba", "Dnevna meja izgube (USDC)", "num", "", "ko je dosežena, do polnoči ni novih nakupov"],
+  ["minLikv", "Najmanjša likvidnost bazena ($)", "num"],
+  ["maxZamik", "Največji odmik cene od papirnega vstopa (%)", "num"],
+  ["maxStarost", "Največja starost pozicije papirnega bota (min)", "num"],
+  ["rZnesek", "Ročni nakup: privzeti znesek (USDC)", "num"],
+  ["maxRocno", "Ročni nakup: največji znesek (USDC)", "num"],
+  ["rStop", "Ročni: začetni stop (%)", "num"],
+  ["rTrAkt", "Ročni: trail od + (%)", "num"],
+  ["rTr", "Ročni: trail pod vrhom (%)", "num"]
+];
+var PB_VAR = ["A", "B", "C", "D", "E", "F", "H", "I", "J", "N", "K", "L"];
+function pbF(x, d){ return x == null || !isFinite(x) ? "–" : (+x).toFixed(d == null ? 2 : d).replace(".", ","); }
+function pbSg(x, d){ return x == null || !isFinite(x) ? "–" : '<span class="' + (x < 0 ? "down" : "up") + '">' + (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d == null ? 2 : d).replace(".", ",") + '</span>'; }
+function pbCas(t){ return t ? new Date(t).toLocaleString("sl-SI", {day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit"}) : "–"; }
+function pbMsg(s, bad){ var el = $("pbmsg"); if (el) el.innerHTML = s ? '<span class="' + (bad ? "down" : "") + '">' + esc(s) + '</span>' : ""; }
+function pbLoad(){
+  if (PB.busy) return;
+  PB.busy = true;
+  fetch("/pb/api/stanje", {cache: "no-store"}).then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function(j){ PB.d = j; PB.t = Date.now(); PB.err = ""; })
+    .catch(function(e){ PB.err = String(e && e.message || e); })
+    .then(function(){ PB.busy = false; pbRender(); });
+}
+function pbUkaz(o, potrdi){
+  if (potrdi && !confirm(potrdi)) return;
+  pbMsg("Pošiljam …");
+  fetch("/pb/api/ukaz", {method: "POST", headers: {"Content-Type": "application/json", "X-PB": "1"}, body: JSON.stringify(o), cache: "no-store"})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ pbMsg((j.ok ? "✓ " : "✗ ") + (typeof j.txt === "string" ? j.txt : JSON.stringify(j.txt)), !j.ok); })
+    .catch(function(e){ pbMsg("✗ " + (e && e.message || e), true); })
+    .then(function(){ setTimeout(pbLoad, 1500); setTimeout(pbLoad, 9000); });
+}
+function pbTick(){
+  clearTimeout(PB.tm);
+  if (document.body.getAttribute("data-t") !== "pb") return;
+  if (document.visibilityState === "visible") pbLoad();
+  PB.tm = setTimeout(pbTick, 15000);
+}
+function pbShow(){ PB.formOk = false; pbTick(); }
+function pbRender(){
+  var st = $("pbstat"); if (!st) return;
+  var d = PB.d;
+  if (!d) { st.innerHTML = PB.err ? '<span class="down">Pravi bot ni dosegljiv (' + esc(PB.err) + ').</span><div class="cap" style="margin-top:6px">Deluje samo v aplikaciji na strežniku (/app). Na strežniku preveri: <code>systemctl is-active pravibot</code> in <code>tailscale serve status</code> (pot /pb).</div>' : "Nalagam …"; return; }
+  var nac = {izklop: "IZKLOP", suho: "SUHO (brez nakupov)", zivo: "ŽIVO"}[d.nacin] || d.nacin;
+  var usd = null, bnb = null, drugo = [];
+  ((d.denarnica && d.denarnica.data) || []).forEach(function(x){ var b = parseFloat(x.balance); if (x.symbol === "USDC") usd = b; else if (x.symbol === "BNB") bnb = b; else if (parseFloat(x.value) >= 0.05) drugo.push(esc(x.symbol) + " " + pbF(parseFloat(x.value)) + " $"); });
+  var dn = d.danes || {};
+  st.innerHTML = '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="font-size:15px;color:' + (d.nacin === "zivo" ? "var(--green)" : d.nacin === "suho" ? "var(--amber)" : "var(--muted)") + '">' + esc(nac) + '</b><span class="cap">' + esc(d.ver || "") + '</span></div>' +
+    (d.stop ? '<div class="down" style="margin-top:4px"><b>STOP:</b> novi nakupi so ustavljeni.</div>' : "") +
+    (d.zapora ? '<div class="down" style="margin-top:4px"><b>Dnevna meja izgube dosežena</b> – do polnoči ni novih nakupov.</div>' : "") +
+    '<div class="cgsum" style="grid-template-columns:repeat(2,1fr)">' +
+    '<div><i>Danes (živo)</i>' + pbSg(dn.pnl, 3) + ' USDC · ' + (dn.n || 0) + ' poslov</div>' +
+    '<div><i>Danes (suho)</i>' + pbSg(dn.suhoPnl, 3) + ' USDC · ' + (dn.suhoN || 0) + '</div>' +
+    '<div><i>Denarnica</i>' + pbF(usd) + ' USDC · ' + pbF(bnb, 4) + ' BNB' + (drugo.length ? '<br>' + drugo.join(", ") : "") + '</div>' +
+    '<div><i>Prijava</i>' + (d.prijava ? (d.prijava.ok ? '<span class="up">povezan</span>' : '<span class="down">' + esc(d.prijava.status) + '</span>') + ' · ' + pbCas(d.prijava.t) : "–") + '</div>' +
+    '<div><i>Sledi</i>' + esc((d.variante || []).join(", ")) + (d.nast && d.nast.sprozilec ? ' · »' + esc(d.nast.sprozilec) + '«' : "") + '</div>' +
+    '<div><i>Meje</i>' + pbF(d.znesek, d.znesek % 1 ? 1 : 0) + ' $/poz · največ ' + d.maxOdprtih + ' · dan −' + pbF(d.dnevnaIzguba, 0) + ' $</div></div>' +
+    '<div class="cap" style="margin-top:6px">Papirni bot prebran ' + pbCas(d.zadBranje) + (d.napaka ? ' · <span class="down">' + esc(d.napaka) + '</span>' : "") + ' · osveženo ' + new Date(PB.t).toLocaleTimeString("sl-SI") + (PB.err ? ' · <span class="down">' + esc(PB.err) + '</span>' : "") + '</div>' +
+    (d.rocniIzid && Date.now() - d.rocniIzid.t < 600000 ? '<div class="cap" style="margin-top:4px">Ročni nakup: <span class="' + (d.rocniIzid.ok ? "up" : "down") + '">' + esc(d.rocniIzid.txt) + '</span></div>' : "");
+  $("pbstop").style.display = d.stop ? "none" : ""; $("pbgo").style.display = d.stop ? "" : "none";
+  var op = d.odprte || [];
+  $("pbopen").innerHTML = op.length ? '<table class="pairs"><thead><tr><th>Kovanec</th><th>Vir</th><th>Vložek</th><th>Vrednost</th><th>Stop</th></tr></thead><tbody>' + op.map(function(p){
+    var vr = p.rocno ? p.vred : null, pc = vr != null ? (vr / p.vlozek - 1) * 100 : null;
+    var stp = p.rocno ? pbF(p.stopVal) + (p.trail ? " (trail)" : "") : "papirni";
+    return '<tr><td><b>' + esc(p.label || p.sym) + '</b>' + (p.nacin !== "zivo" ? ' <span class="cap">suho</span>' : "") + '<div class="cap">' + pbCas(p.t) + '</div>' +
+      (p.prodaja ? '<span class="cap">prodajam …</span>' : '<button class="ghost small" style="margin-top:4px" data-pbsell="' + esc(p.id) + '" data-pbl="' + esc(p.label || p.sym) + '">Prodaj</button>') + '</td><td>' + (p.rocno ? "ročno" : esc(p.v)) + '</td><td>' + pbF(p.vlozek) + '</td><td>' + (vr != null ? pbF(vr) + '<br>' + pbSg(pc, 1) + '%' : (p.prodano ? "delno prodano" : "–")) + '</td><td>' + stp + '</td></tr>';
+  }).join("") + '</tbody></table>' : '<div class="cap" style="padding:6px 0">Ni odprtih pozicij.</div>';
+  var dy = (d.dnevi || []).slice().reverse();
+  $("pbdays").innerHTML = dy.length ? '<table class="pairs"><thead><tr><th>Dan</th><th>Živo USDC</th><th>Poslov</th><th>Suho USDC</th><th>Suho</th></tr></thead><tbody>' + dy.map(function(x){ return '<tr><td>' + esc(x.dan) + '</td><td>' + pbSg(x.pnl, 3) + '</td><td>' + (x.n || 0) + '</td><td>' + pbSg(x.suhoPnl, 3) + '</td><td>' + (x.suhoN || 0) + '</td></tr>'; }).join("") + '</tbody></table>' : '<div class="cap" style="padding:6px 0">Še ni zaprtih poslov.</div>';
+  var zp = d.zaprte || [];
+  $("pbclosed").innerHTML = zp.length ? '<table class="pairs"><thead><tr><th>Kovanec</th><th>Vir</th><th>Vstop</th><th>Izstop</th><th>Vložek</th><th>Izid</th><th>Razlog</th></tr></thead><tbody>' + zp.map(function(p){
+    return '<tr><td>' + esc(p.label || p.sym) + (p.nacin !== "zivo" ? ' <span class="cap">suho</span>' : "") + '</td><td>' + (p.rocno ? "ročno" : esc(p.v)) + '</td><td>' + pbCas(p.t) + '</td><td>' + pbCas(p.t1) + '</td><td>' + pbF(p.vlozek) + '</td><td>' + pbSg(p.pnl, 3) + ' (' + pbSg(p.pct, 1) + '%)</td><td class="cap">' + esc(p.zakaj || "") + '</td></tr>';
+  }).join("") + '</tbody></table>' : '<div class="cap" style="padding:6px 0">Še ni zaprtih pozicij.</div>';
+  var lg = (d.log || []).filter(function(x){ return x.tip !== "keepalive"; });
+  $("pblog").innerHTML = lg.length ? lg.map(function(x){ return '<div class="cap" style="padding:3px 0;border-bottom:1px solid var(--line)"><b>' + pbCas(x.t) + '</b> · ' + esc(x.tip) + ' · ' + esc(x.txt) + '</div>'; }).join("") : '<div class="cap" style="padding:6px 0">Dnevnik je prazen.</div>';
+  if (!PB.formOk && d.nast) pbForm(d.nast);
+}
+function pbForm(n){
+  var box = $("pbset"); if (!box) return;
+  box.innerHTML = PB_SET.map(function(s){
+    var k = s[0], v = n[k], inp;
+    if (s[2] === "sel") inp = '<select id="pbs_' + k + '">' + s[3].split("|").map(function(o){ return '<option' + (o === v ? " selected" : "") + '>' + o + '</option>'; }).join("") + '</select>';
+    else if (s[2] === "var") inp = '<input type="text" id="pbs_' + k + '" value="' + esc((v || []).join(",")) + '" style="max-width:190px"><div class="cap">Na voljo: ' + PB_VAR.join(" ") + ' (ločeno z vejico)</div>';
+    else inp = '<input type="text" id="pbs_' + k + '" value="' + esc(v == null ? "" : String(v).replace(".", s[2] === "num" ? "," : ".")) + '" ' + (s[2] === "num" ? 'inputmode="decimal" style="max-width:110px"' : 'style="max-width:190px"') + '>';
+    return '<div style="margin:8px 0"><div class="cap"><b>' + esc(s[1]) + '</b></div>' + inp + (s[4] ? '<div class="cap">' + esc(s[4]) + '</div>' : "") + '</div>';
+  }).join("");
+  $("pbzn").value = String(n.rZnesek == null ? 10 : n.rZnesek).replace(".", ",");
+  $("pbrs").value = String(n.rStop == null ? 8 : n.rStop).replace(".", ",");
+  $("pbra").value = String(n.rTrAkt == null ? 10 : n.rTrAkt).replace(".", ",");
+  $("pbrt").value = String(n.rTr == null ? 8 : n.rTr).replace(".", ",");
+  PB.formOk = true;
+}
+$("pbref").addEventListener("click", pbLoad);
+$("pbstop").addEventListener("click", function(){ pbUkaz({ukaz: "stop"}, "Ustavim nove nakupe pravega bota? Odprte pozicije se še naprej zapirajo po pravilih."); });
+$("pbgo").addEventListener("click", function(){ pbUkaz({ukaz: "nadaljuj"}, "Znova dovolim nove nakupe pravega bota?"); });
+$("pbsellall").addEventListener("click", function(){ pbUkaz({ukaz: "prodajVse"}, "PRODAM VSE odprte pozicije pravega bota s pravim denarjem in ustavim nakupe?"); });
+$("pbopen").addEventListener("click", function(e){ var b = e.target.closest("[data-pbsell]"); if (b) pbUkaz({ukaz: "prodaj", id: b.getAttribute("data-pbsell")}, "Prodam " + b.getAttribute("data-pbl") + " zdaj (pravi denar)?"); });
+$("pbbuy").addEventListener("click", function(){
+  var kov = $("pbkov").value.trim(), zn = parseFloat(String($("pbzn").value).replace(",", "."));
+  if (!kov) { pbMsg("Vpiši kovanec ali naslov.", true); return; }
+  var o = {ukaz: "kupi", kovanec: kov, znesek: zn, stop: parseFloat(String($("pbrs").value).replace(",", ".")), trAkt: parseFloat(String($("pbra").value).replace(",", ".")), tr: parseFloat(String($("pbrt").value).replace(",", "."))};
+  var zivo = PB.d && PB.d.nacin === "zivo";
+  pbUkaz(o, (zivo ? "KUPIM s pravim denarjem: " : "Suho (brez nakupa): ") + kov + " za " + pbF(zn) + " USDC, stop −" + pbF(o.stop, 1) + " %, trail od +" + pbF(o.trAkt, 1) + " % (" + pbF(o.tr, 1) + " % od vrha)?");
+});
+$("pbsave").addEventListener("click", function(){
+  var o = {};
+  PB_SET.forEach(function(s){ var el = $("pbs_" + s[0]); if (!el) return; var v = el.value; o[s[0]] = s[2] === "num" ? String(v).replace(",", ".") : v; });
+  var zivo = o.nacin === "zivo";
+  pbUkaz({ukaz: "nastavi", nast: o}, zivo ? "Shranim nastavitve? Način je ŽIVO – bot trguje s pravim denarjem." : "Shranim nastavitve pravega bota?");
+  PB.formOk = false;
+});
+$("pbreset").addEventListener("click", function(){ PB.formOk = false; if (PB.d && PB.d.nast) pbForm(PB.d.nast); });
 /* ---------- 21. 12.: rasti in prometi iz arhivarja na strežniku (zavihek Promet; /arh/api/pregled; samo v načinu ogleda) ---------- */
 var ARH = {d: null, t: 0, err: "", busy: false, tm: null, on: false};
 var ARHP = ["15 min", "1 h", "4 h", "24 h"];
